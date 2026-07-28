@@ -38,7 +38,9 @@ export function ChatPanel() {
             id: m.id,
             role: m.role as 'user' | 'assistant',
             content: m.content,
-            toolCalls: m.toolCalls.map((id, i) => ({ id: `${m.id}-tc-${i}`, toolName: 'tool', status: 'success' })),
+            // Tool call details aren't stored on the message row (only IDs);
+            // show text only on reload. Live tool cards appear during streaming.
+            toolCalls: [],
           })),
       );
     }

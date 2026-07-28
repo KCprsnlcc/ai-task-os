@@ -31,22 +31,26 @@ import { env } from '../env';
 
 export const agent = new Hono<{ Variables: AuthVars }>();
 
-// One Agent instance per process; the harness is stateless across turns except
-// for conversation memory, which we reset per request (the web app sends
-// conversationId; history is persisted in Supabase and could be reloaded).
 function createAgent(): Agent {
-  const llm = env.openRouterApiKey
-    ? new OpenRouterClient({
-        apiKey: env.openRouterApiKey,
-        baseUrl: env.openRouterBaseUrl,
-        model: env.openRouterModel,
-      })
-    : new MockLLMClient();
+  const llm = new OpenRouterClient({
+    apiKey: env.openRouterApiKey,
+    baseUrl: env.openRouterBaseUrl,
+    model: env.openRouterModel,
+  });
   return new Agent({ llm, logger: new ConsoleExecutionLogger() });
 }
 
 let sharedAgent: Agent | null = null;
+let testAgent: Agent | null = null;
+
+/** Test-only: inject a mock Agent (with MockLLMClient). */
+export function setAgentForTests(a: Agent | null): void {
+  testAgent = a;
+  sharedAgent = null;
+}
+
 function getAgent(): Agent {
+  if (testAgent) return testAgent;
   sharedAgent ??= createAgent();
   return sharedAgent;
 }
@@ -64,6 +68,16 @@ agent.post('/run', async (c) => {
 
   const service = getTaskService();
   const agentInstance = getAgent();
+
+  // Reset memory and load conversation history so the agent has context from
+  // previous turns in this conversation.
+  agentInstance.resetMemory();
+  try {
+    const history = await service.listMessages(userId, conversationId);
+    agentInstance.loadHistory(history);
+  } catch {
+    // History load failure is non-fatal — proceed with empty memory.
+  }
 
   if (!stream) {
     const result = await agentInstance.run(userId, conversationId, message, service);

@@ -42,3 +42,17 @@ conversations.get('/:id/messages', async (c) => {
   const messages = await getTaskService().listMessages(c.get('userId'), c.req.param('id'));
   return c.json({ messages });
 });
+
+conversations.post('/:id/messages', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  if (!body.role || !body.content) {
+    return c.json({ error: 'role and content are required' }, 400);
+  }
+  const msg = await getTaskService().appendMessage(c.get('userId'), {
+    conversationId: c.req.param('id'),
+    role: body.role,
+    content: body.content,
+    toolCalls: body.toolCalls ?? [],
+  });
+  return c.json({ message: msg }, 201);
+});

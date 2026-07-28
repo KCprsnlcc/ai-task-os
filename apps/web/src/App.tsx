@@ -1,10 +1,11 @@
 /**
  * App shell — composes the sidebar, main workspace, context panel, and global
  * overlays (command palette, execution indicator, toaster). Routes render into
- * the main workspace area.
+ * the main workspace area. Shows a login page when unauthenticated.
  */
 
 import { Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CommandPalette } from '@/components/layout/CommandPalette';
 import { ExecutionIndicator } from '@/components/layout/ExecutionIndicator';
@@ -14,6 +15,8 @@ import { TaskView } from '@/features/tasks/TaskView';
 import { ChatPanel } from '@/features/chat/ChatPanel';
 import { AnalyticsView } from '@/features/analytics/AnalyticsView';
 import { SettingsView } from '@/features/settings/SettingsView';
+import { LoginPage } from '@/features/auth/LoginPage';
+import { useAuth } from '@/features/auth/useAuth';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard';
 import { useConversationStore } from '@/store/conversation-store';
 import { useEffect } from 'react';
@@ -27,7 +30,12 @@ function ChatRoute() {
   return <ChatPanel />;
 }
 
-export default function App() {
+function TaskRoute() {
+  const { view } = useParams();
+  return <TaskView view={view ?? 'today'} />;
+}
+
+function AuthenticatedApp() {
   useKeyboardShortcuts();
 
   return (
@@ -54,7 +62,20 @@ export default function App() {
   );
 }
 
-function TaskRoute() {
-  const { view } = useParams();
-  return <TaskView view={view ?? 'today'} />;
+export default function App() {
+  const { session, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <LoginPage />;
+  }
+
+  return <AuthenticatedApp />;
 }

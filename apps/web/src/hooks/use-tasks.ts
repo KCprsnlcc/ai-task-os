@@ -7,7 +7,9 @@ import { useConversationStore } from '@/store/conversation-store';
 import { toast } from '@/store/notification-store';
 
 const service = new HttpTaskService();
-const DEV_USER = 'dev-user';
+// The API extracts the real userId from the JWT; this placeholder satisfies
+// the TaskService interface but is never used server-side.
+const USER_ID_PLACEHOLDER = 'auth-user';
 
 function viewToQuery(view: string, search: string, priority: Priority | 'all', sortField: string, sortDirection: string): TaskQuery {
   const now = new Date();
@@ -49,14 +51,14 @@ export function useTasks() {
   const sortDirection = useConversationStore((s) => s.sortDirection);
   return useQuery({
     queryKey: taskKeys.list(view, search, priority, sortField, sortDirection),
-    queryFn: async () => service.getTasks(DEV_USER, viewToQuery(view, search, priority, sortField, sortDirection)),
+    queryFn: async () => service.getTasks(USER_ID_PLACEHOLDER, viewToQuery(view, search, priority, sortField, sortDirection)),
   });
 }
 
 export function useTask(id: string | null) {
   return useQuery({
     queryKey: taskKeys.detail(id ?? ''),
-    queryFn: async () => (id ? service.getTask(DEV_USER, id) : null),
+    queryFn: async () => (id ? service.getTask(USER_ID_PLACEHOLDER, id) : null),
     enabled: !!id,
   });
 }
@@ -64,7 +66,7 @@ export function useTask(id: string | null) {
 export function useCreateTask() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: TaskCreateInput) => service.createTask(DEV_USER, input),
+    mutationFn: (input: TaskCreateInput) => service.createTask(USER_ID_PLACEHOLDER, input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: taskKeys.all });
       toast.success('Task created');
@@ -76,7 +78,7 @@ export function useCreateTask() {
 export function useUpdateTask() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: TaskUpdateInput) => service.updateTask(DEV_USER, input),
+    mutationFn: (input: TaskUpdateInput) => service.updateTask(USER_ID_PLACEHOLDER, input),
     onMutate: async (input) => {
       await qc.cancelQueries({ queryKey: taskKeys.all });
       const queries = qc.getQueriesData<{ tasks: Task[] }>({ queryKey: ['tasks', 'list'] });
@@ -95,7 +97,7 @@ export function useUpdateTask() {
 export function useDeleteTask() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => service.deleteTask(DEV_USER, id),
+    mutationFn: (id: string) => service.deleteTask(USER_ID_PLACEHOLDER, id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: taskKeys.all });
       toast.success('Task deleted');
@@ -108,7 +110,7 @@ export function useLifecycle() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, action }: { id: string; action: Lifecycle }) =>
-      service[`${action}Task`](DEV_USER, id) as Promise<Task>,
+      service[`${action}Task`](USER_ID_PLACEHOLDER, id) as Promise<Task>,
     onMutate: async ({ id, action }) => {
       await qc.cancelQueries({ queryKey: taskKeys.all });
       const queries = qc.getQueriesData<{ tasks: Task[] }>({ queryKey: ['tasks', 'list'] });
@@ -137,7 +139,7 @@ export function useBulk() {
   const clearSelection = useConversationStore((s) => s.clearSelection);
   return useMutation({
     mutationFn: ({ ids, action }: { ids: string[]; action: BulkAction }) =>
-      service[action](DEV_USER, ids) as Promise<{ updated?: number; deleted?: number }>,
+      service[action](USER_ID_PLACEHOLDER, ids) as Promise<{ updated?: number; deleted?: number }>,
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: taskKeys.all });
       clearSelection();
@@ -151,7 +153,7 @@ export function useBulkLabels() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ ids, labels }: { ids: string[]; labels: string[] }) =>
-      service.bulkAssignLabels(DEV_USER, ids, labels),
+      service.bulkAssignLabels(USER_ID_PLACEHOLDER, ids, labels),
     onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.all }),
   });
 }
@@ -160,29 +162,29 @@ export function useBulkPriority() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ ids, priority }: { ids: string[]; priority: Priority }) =>
-      service.bulkChangePriority(DEV_USER, ids, priority),
+      service.bulkChangePriority(USER_ID_PLACEHOLDER, ids, priority),
     onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.all }),
   });
 }
 
 // Analytics + meta
 export function useAnalytics() {
-  return useQuery({ queryKey: ['analytics'], queryFn: () => service.getAnalytics(DEV_USER) });
+  return useQuery({ queryKey: ['analytics'], queryFn: () => service.getAnalytics(USER_ID_PLACEHOLDER) });
 }
 export function useLabels() {
-  return useQuery({ queryKey: ['labels'], queryFn: () => service.listLabels(DEV_USER) });
+  return useQuery({ queryKey: ['labels'], queryFn: () => service.listLabels(USER_ID_PLACEHOLDER) });
 }
 export function useCategories() {
-  return useQuery({ queryKey: ['categories'], queryFn: () => service.listCategories(DEV_USER) });
+  return useQuery({ queryKey: ['categories'], queryFn: () => service.listCategories(USER_ID_PLACEHOLDER) });
 }
 export function usePreferences() {
-  return useQuery({ queryKey: ['preferences'], queryFn: () => service.getPreferences(DEV_USER) });
+  return useQuery({ queryKey: ['preferences'], queryFn: () => service.getPreferences(USER_ID_PLACEHOLDER) });
 }
 export function useUpdatePreferences() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (patch: Parameters<HttpTaskService['updatePreferences']>[1]) =>
-      service.updatePreferences(DEV_USER, patch),
+      service.updatePreferences(USER_ID_PLACEHOLDER, patch),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['preferences'] }),
   });
 }
@@ -194,26 +196,26 @@ export const conversationKeys = {
 };
 
 export function useConversations() {
-  return useQuery({ queryKey: conversationKeys.all, queryFn: () => service.listConversations(DEV_USER) });
+  return useQuery({ queryKey: conversationKeys.all, queryFn: () => service.listConversations(USER_ID_PLACEHOLDER) });
 }
 export function useCreateConversation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (title?: string) => service.createConversation(DEV_USER, title),
+    mutationFn: (title?: string) => service.createConversation(USER_ID_PLACEHOLDER, title),
     onSuccess: () => qc.invalidateQueries({ queryKey: conversationKeys.all }),
   });
 }
 export function useDeleteConversation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => service.deleteConversation(DEV_USER, id),
+    mutationFn: (id: string) => service.deleteConversation(USER_ID_PLACEHOLDER, id),
     onSuccess: () => qc.invalidateQueries({ queryKey: conversationKeys.all }),
   });
 }
 export function useMessages(conversationId: string | null) {
   return useQuery({
     queryKey: conversationKeys.messages(conversationId ?? ''),
-    queryFn: () => service.listMessages(DEV_USER, conversationId!),
+    queryFn: () => service.listMessages(USER_ID_PLACEHOLDER, conversationId!),
     enabled: !!conversationId,
   });
 }

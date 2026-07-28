@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Sparkles,
+  LogOut,
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useConversations, useCreateConversation, useDeleteConversation } from '@/hooks/use-tasks';
@@ -25,6 +26,7 @@ import { useConversationStore } from '@/store/conversation-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { cn, formatDate } from '@/lib/utils';
 import { Button, ScrollArea } from '@/components/ui';
+import { supabase } from '@/lib/supabase-client';
 import type { ViewId } from '@ai-task-os/shared';
 
 const NAV: Array<{ id: ViewId; label: string; icon: typeof ListTodo; path: string }> = [
@@ -155,9 +157,12 @@ export function Sidebar() {
         </Section>
       </ScrollArea>
 
-      <div className="border-t p-2">
+      <div className="space-y-1 border-t p-2">
         <Button variant="ghost" className="w-full justify-start gap-2" onClick={() => navigate('/settings')}>
           <Settings className="h-4 w-4" /> Settings
+        </Button>
+        <Button variant="ghost" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => { supabase.auth.signOut(); }}>
+          <LogOut className="h-4 w-4" /> Sign out
         </Button>
       </div>
     </aside>
