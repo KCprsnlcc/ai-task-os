@@ -2,17 +2,18 @@ import { test, expect } from '@playwright/test';
 
 /**
  * Smoke test: the app loads, shows the sidebar, can start a chat, and the AI
- * composer is visible. Requires the API running in mock mode (default when no
- * Supabase env is set).
+ * composer is visible. Requires the API running against a real Supabase
+ * project + OpenRouter key (no mock mode at runtime). Run with `pnpm test:e2e`
+ * after starting `pnpm dev`.
  */
 
-test.describe('AI Task OS smoke', () => {
+test.describe('Tusk smoke', () => {
   test('app loads with sidebar and task view', async ({ page }) => {
     await page.goto('/');
     // Redirects to /tasks/today.
     await expect(page).toHaveURL(/\/tasks\/today/);
     // Sidebar brand visible.
-    await expect(page.getByText('AI Task OS')).toBeVisible();
+    await expect(page.getByText('Tusk')).toBeVisible();
     // Today header.
     await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   });

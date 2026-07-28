@@ -5,7 +5,7 @@
  */
 
 import { create } from 'zustand';
-import type { StreamingEvent } from '@ai-task-os/shared';
+import type { StreamingEvent } from '@tusk/shared';
 import { uid } from '@/lib/utils';
 
 export interface ChatMessage {

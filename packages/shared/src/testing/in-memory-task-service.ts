@@ -4,11 +4,10 @@
  * A complete, deterministic `TaskService` implementation backed by an in-memory
  * `Map`. Used by:
  *  - the Vitest harness/tool tests (no network, no Supabase)
- *  - the web app's offline fallback when Supabase env vars are absent
  *
- * It is NOT a production datastore. It enforces per-user scoping (data is
- * partitioned by userId) and mimics the behaviour of the Supabase-backed
- * implementation so tests are representative.
+ * It is NOT a production datastore and is never used at runtime. It enforces
+ * per-user scoping (data is partitioned by userId) and mimics the behaviour of
+ * the Supabase-backed implementation so tests are representative.
  */
 
 import type { TaskService, TaskQuery } from '../ai/types';
@@ -24,6 +23,9 @@ import type {
   Category,
   Label,
   Analytics,
+  Notification,
+  NotificationKind,
+  ActivityLog,
 } from '../schemas/domain';
 
 interface UserStore {
@@ -34,6 +36,8 @@ interface UserStore {
   messages: Message[];
   toolCalls: ToolCall[];
   executionLogs: ExecutionLog[];
+  notifications: Map<string, Notification>;
+  activityLogs: ActivityLog[];
   preferences: UserPreferences;
   seq: number;
 }
@@ -52,6 +56,8 @@ export class InMemoryTaskService implements TaskService {
         messages: [],
         toolCalls: [],
         executionLogs: [],
+        notifications: new Map(),
+        activityLogs: [],
         preferences: {
           userId,
           theme: 'system',
@@ -279,6 +285,71 @@ export class InMemoryTaskService implements TaskService {
     return [...this.store(userId).labels.values()].map((l) => ({ ...l }));
   }
 
+  async createCategory(userId: string, input: { name: string; color?: string }): Promise<Category> {
+    const s = this.store(userId);
+    const now = new Date().toISOString();
+    const category: Category = {
+      id: this.id(s, 'cat'),
+      userId,
+      name: input.name,
+      color: input.color,
+      createdAt: now,
+      updatedAt: now,
+    };
+    s.categories.set(category.id, category);
+    return { ...category };
+  }
+
+  async updateCategory(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Category> {
+    const s = this.store(userId);
+    const existing = s.categories.get(id);
+    if (!existing) throw new Error(`Category not found: ${id}`);
+    const updated: Category = {
+      ...existing,
+      ...(patch.name !== undefined ? { name: patch.name } : {}),
+      ...(patch.color !== undefined ? { color: patch.color } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    s.categories.set(id, updated);
+    return { ...updated };
+  }
+
+  async deleteCategory(userId: string, id: string): Promise<void> {
+    const s = this.store(userId);
+    if (!s.categories.delete(id)) throw new Error(`Category not found: ${id}`);
+  }
+
+  async createLabel(userId: string, input: { name: string; color?: string }): Promise<Label> {
+    const s = this.store(userId);
+    const label: Label = {
+      id: this.id(s, 'label'),
+      userId,
+      name: input.name,
+      color: input.color,
+      createdAt: new Date().toISOString(),
+    };
+    s.labels.set(label.id, label);
+    return { ...label };
+  }
+
+  async updateLabel(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Label> {
+    const s = this.store(userId);
+    const existing = s.labels.get(id);
+    if (!existing) throw new Error(`Label not found: ${id}`);
+    const updated: Label = {
+      ...existing,
+      ...(patch.name !== undefined ? { name: patch.name } : {}),
+      ...(patch.color !== undefined ? { color: patch.color } : {}),
+    };
+    s.labels.set(id, updated);
+    return { ...updated };
+  }
+
+  async deleteLabel(userId: string, id: string): Promise<void> {
+    const s = this.store(userId);
+    if (!s.labels.delete(id)) throw new Error(`Label not found: ${id}`);
+  }
+
   // ─── Analytics ────────────────────────────────────────────────────────────
 
   async getAnalytics(userId: string): Promise<Analytics> {
@@ -390,6 +461,83 @@ export class InMemoryTaskService implements TaskService {
     const rec: ExecutionLog = { ...log, id: this.id(s, 'log') };
     s.executionLogs.push(rec);
     return { ...rec };
+  }
+
+  // ─── Notifications ──────────────────────────────────────────────────────────
+
+  async listNotifications(userId: string): Promise<Notification[]> {
+    return [...this.store(userId).notifications.values()]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((n) => ({ ...n }));
+  }
+
+  async createNotification(userId: string, input: { kind: NotificationKind; title: string; body?: string }): Promise<Notification> {
+    const s = this.store(userId);
+    const n: Notification = {
+      id: this.id(s, 'notif'),
+      userId,
+      kind: input.kind,
+      title: input.title,
+      body: input.body,
+      read: false,
+      createdAt: new Date().toISOString(),
+    };
+    s.notifications.set(n.id, n);
+    return { ...n };
+  }
+
+  async markNotificationRead(userId: string, id: string, read: boolean): Promise<Notification> {
+    const s = this.store(userId);
+    const existing = s.notifications.get(id);
+    if (!existing) throw new Error(`Notification not found: ${id}`);
+    const updated: Notification = { ...existing, read };
+    s.notifications.set(id, updated);
+    return { ...updated };
+  }
+
+  async deleteNotification(userId: string, id: string): Promise<void> {
+    const s = this.store(userId);
+    if (!s.notifications.delete(id)) throw new Error(`Notification not found: ${id}`);
+  }
+
+  // ─── Activity logs ──────────────────────────────────────────────────────────
+
+  async logActivity(userId: string, input: { action: string; entityType?: string; entityId?: string; metadata?: Record<string, unknown> }): Promise<ActivityLog> {
+    const s = this.store(userId);
+    const log: ActivityLog = {
+      id: this.id(s, 'act'),
+      userId,
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      metadata: input.metadata,
+      createdAt: new Date().toISOString(),
+    };
+    s.activityLogs.push(log);
+    return { ...log };
+  }
+
+  async listActivityLogs(userId: string, limit = 50): Promise<ActivityLog[]> {
+    return [...this.store(userId).activityLogs]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit)
+      .map((l) => ({ ...l }));
+  }
+
+  // ─── Execution observability (reads) ────────────────────────────────────────
+
+  async listExecutionLogs(userId: string, limit = 50): Promise<ExecutionLog[]> {
+    return [...this.store(userId).executionLogs]
+      .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+      .slice(0, limit)
+      .map((l) => ({ ...l }));
+  }
+
+  async listToolCalls(userId: string, limit = 50): Promise<ToolCall[]> {
+    return [...this.store(userId).toolCalls]
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+      .slice(0, limit)
+      .map((t) => ({ ...t }));
   }
 
   // ─── Preferences ──────────────────────────────────────────────────────────

@@ -148,8 +148,8 @@ export class OpenRouterClient implements LLMClient {
     return {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${this.apiKey}`,
-      'HTTP-Referer': 'https://ai-task-os.local',
-      'X-Title': 'AI Task OS',
+      'HTTP-Referer': 'https://tusk.local',
+      'X-Title': 'Tusk',
     };
   }
 }

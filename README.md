@@ -1,4 +1,4 @@
-# AI Task OS
+# Tusk
 
 An AI-native task management platform where a Large Language Model operates the
 application through a secure, modular **Agent Harness**. Instead of suggesting
@@ -9,6 +9,11 @@ updates application state, and confirms completed work — autonomously.
 > registry, task CRUD, chat UI, analytics, and bulk operations are fully
 > implemented. Kanban, Calendar, attachments, reminders, and voice input are
 > documented extension points (see `ARCHITECTURE.md`).
+>
+> **Backend:** A real Supabase project (Postgres + RLS + JWT auth) and a real
+> OpenRouter API key are **required** — there is no mock/offline fallback in
+> production. `MockLLMClient` and `InMemoryTaskService` exist only as test
+> fixtures (Vitest unit tests) and are never used at runtime.
 
 ## Stack
 
@@ -39,8 +44,9 @@ cp .env.example .env
 pnpm dev
 ```
 
-The web app runs without `OPENROUTER_API_KEY` — the harness automatically uses
-the `MockLLMClient` so you can exercise the full agent flow locally.
+The web app requires a configured Supabase project and the API requires an
+`OPENROUTER_API_KEY`. Both are real internet services — there is no mock
+fallback at runtime. (Unit tests use `MockLLMClient` + `InMemoryTaskService`.)
 
 ## Scripts
 

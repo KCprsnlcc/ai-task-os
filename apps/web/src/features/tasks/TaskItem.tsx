@@ -4,14 +4,15 @@ import { motion } from 'framer-motion';
 import { MoreHorizontal, Archive, Trash2, Copy, RotateCcw, Calendar } from 'lucide-react';
 import { Checkbox, Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, Badge } from '@/components/ui';
 import { PriorityBadge } from './PriorityBadge';
-import { useLifecycle, useDeleteTask } from '@/hooks/use-tasks';
+import { useLifecycle, useDeleteTask, useCategories } from '@/hooks/use-tasks';
 import { useConversationStore } from '@/store/conversation-store';
 import { cn, dueLabel, isOverdue } from '@/lib/utils';
-import type { Task } from '@ai-task-os/shared';
+import type { Task } from '@tusk/shared';
 
 export function TaskItem({ task }: { task: Task }) {
   const lifecycle = useLifecycle();
   const del = useDeleteTask();
+  const { data: categories = [] } = useCategories();
   const toggleSelected = useConversationStore((s) => s.toggleSelected);
   const selected = useConversationStore((s) => s.selectedTaskIds.includes(task.id));
   const setInspected = useConversationStore((s) => s.setInspectedTask);
@@ -19,6 +20,7 @@ export function TaskItem({ task }: { task: Task }) {
 
   const completed = task.status === 'completed';
   const overdue = !completed && task.status === 'active' && isOverdue(task.dueDate);
+  const category = task.categoryId ? categories.find((c) => c.id === task.categoryId) : undefined;
 
   return (
     <motion.div
@@ -39,26 +41,42 @@ export function TaskItem({ task }: { task: Task }) {
         aria-label="Select task"
       />
       <button
-        className="flex flex-1 items-center gap-2 text-left"
-        onClick={() => setInspected(task.id)}
+        onClick={(e) => {
+          e.stopPropagation();
+          lifecycle.mutate({ id: task.id, action: completed ? 'uncomplete' : 'complete' });
+        }}
+        className={cn(
+          'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+          completed ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40 hover:border-primary',
+        )}
+        aria-label={completed ? 'Mark incomplete' : 'Mark complete'}
       >
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            lifecycle.mutate({ id: task.id, action: completed ? 'uncomplete' : 'complete' });
-          }}
-          className={cn(
-            'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
-            completed ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40 hover:border-primary',
-          )}
-          aria-label={completed ? 'Mark incomplete' : 'Mark complete'}
-        >
-          {completed && <span className="text-[10px]">✓</span>}
-        </button>
+        {completed && <span className="text-[10px]">✓</span>}
+      </button>
+      <div
+        role="button"
+        tabIndex={0}
+        className="flex flex-1 items-center gap-2 text-left cursor-pointer"
+        onClick={() => setInspected(task.id)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setInspected(task.id);
+          }
+        }}
+      >
         <div className="min-w-0 flex-1">
           <p className={cn('truncate text-sm', completed && 'line-through')}>{task.title}</p>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
             <PriorityBadge priority={task.priority} />
+            {category && (
+              <Badge variant="outline" className="gap-1 text-[10px]">
+                {category.color && (
+                  <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: category.color }} />
+                )}
+                {category.name}
+              </Badge>
+            )}
             {task.dueDate && (
               <Badge variant="outline" className={cn('gap-1', overdue && 'border-destructive/40 text-destructive')}>
                 <Calendar className="h-3 w-3" />
@@ -73,7 +91,7 @@ export function TaskItem({ task }: { task: Task }) {
             )}
           </div>
         </div>
-      </button>
+      </div>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

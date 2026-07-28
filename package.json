@@ -1,5 +1,5 @@
 {
-  "name": "ai-task-os",
+  "name": "tusk",
   "version": "0.1.0",
   "private": true,
   "description": "AI-native task management platform with an autonomous agent harness.",
@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "build:edge": "pnpm --filter @tusk/shared build:edge",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",

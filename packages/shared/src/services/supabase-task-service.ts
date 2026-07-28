@@ -6,11 +6,11 @@
  *
  * Row → domain mapping: Supabase returns snake_case columns with `null` for
  * optional fields; we normalise to the camelCase domain model defined in
- * @ai-task-os/shared. Labels are stored via the `task_labels` join table and
+ * @tusk/shared. Labels are stored via the `task_labels` join table and
  * hydrated into the task's `labels` string array (label names).
  */
 
-import type { TaskService, TaskQuery } from '@ai-task-os/shared';
+import type { TaskService, TaskQuery } from '../ai/types';
 import type {
   Task,
   TaskCreateInput,
@@ -23,7 +23,10 @@ import type {
   Category,
   Label,
   Analytics,
-} from '@ai-task-os/shared';
+  Notification,
+  NotificationKind,
+  ActivityLog,
+} from '../schemas/domain';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 interface TaskRow {
@@ -254,6 +257,66 @@ export class SupabaseTaskService implements TaskService {
     return (data as unknown[]).map((r) => rowToLabel(r as Record<string, unknown>));
   }
 
+  async createCategory(userId: string, input: { name: string; color?: string }): Promise<Category> {
+    const { data, error } = await this.admin
+      .from('categories')
+      .insert({ user_id: userId, name: input.name, color: input.color ?? null })
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'createCategory failed');
+    return rowToCategory(data as Record<string, unknown>);
+  }
+
+  async updateCategory(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Category> {
+    const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (patch.name !== undefined) update.name = patch.name;
+    if (patch.color !== undefined) update.color = patch.color;
+    const { data, error } = await this.admin
+      .from('categories')
+      .update(update)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'updateCategory failed');
+    return rowToCategory(data as Record<string, unknown>);
+  }
+
+  async deleteCategory(userId: string, id: string): Promise<void> {
+    const { error } = await this.admin.from('categories').delete().eq('id', id).eq('user_id', userId);
+    if (error) throw new Error(error.message);
+  }
+
+  async createLabel(userId: string, input: { name: string; color?: string }): Promise<Label> {
+    const { data, error } = await this.admin
+      .from('labels')
+      .insert({ user_id: userId, name: input.name, color: input.color ?? null })
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'createLabel failed');
+    return rowToLabel(data as Record<string, unknown>);
+  }
+
+  async updateLabel(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Label> {
+    const update: Record<string, unknown> = {};
+    if (patch.name !== undefined) update.name = patch.name;
+    if (patch.color !== undefined) update.color = patch.color;
+    const { data, error } = await this.admin
+      .from('labels')
+      .update(update)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'updateLabel failed');
+    return rowToLabel(data as Record<string, unknown>);
+  }
+
+  async deleteLabel(userId: string, id: string): Promise<void> {
+    const { error } = await this.admin.from('labels').delete().eq('id', id).eq('user_id', userId);
+    if (error) throw new Error(error.message);
+  }
+
   // ─── Analytics ────────────────────────────────────────────────────────────
 
   async getAnalytics(userId: string): Promise<Analytics> {
@@ -399,6 +462,104 @@ export class SupabaseTaskService implements TaskService {
     });
     if (error) throw new Error(error.message);
     return { ...log, id: `log_${Date.now()}` };
+  }
+
+  // ─── Notifications ──────────────────────────────────────────────────────────
+
+  async listNotifications(userId: string): Promise<Notification[]> {
+    const { data, error } = await this.admin
+      .from('notifications')
+      .select()
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data as unknown[]).map((r) => rowToNotification(r as Record<string, unknown>));
+  }
+
+  async createNotification(userId: string, input: { kind: NotificationKind; title: string; body?: string }): Promise<Notification> {
+    const { data, error } = await this.admin
+      .from('notifications')
+      .insert({
+        user_id: userId,
+        kind: input.kind,
+        title: input.title,
+        body: input.body ?? null,
+        read: false,
+      })
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'createNotification failed');
+    return rowToNotification(data as Record<string, unknown>);
+  }
+
+  async markNotificationRead(userId: string, id: string, read: boolean): Promise<Notification> {
+    const { data, error } = await this.admin
+      .from('notifications')
+      .update({ read })
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'markNotificationRead failed');
+    return rowToNotification(data as Record<string, unknown>);
+  }
+
+  async deleteNotification(userId: string, id: string): Promise<void> {
+    const { error } = await this.admin.from('notifications').delete().eq('id', id).eq('user_id', userId);
+    if (error) throw new Error(error.message);
+  }
+
+  // ─── Activity logs ──────────────────────────────────────────────────────────
+
+  async logActivity(userId: string, input: { action: string; entityType?: string; entityId?: string; metadata?: Record<string, unknown> }): Promise<ActivityLog> {
+    const { data, error } = await this.admin
+      .from('activity_logs')
+      .insert({
+        user_id: userId,
+        action: input.action,
+        entity_type: input.entityType ?? null,
+        entity_id: input.entityId ?? null,
+        metadata: input.metadata ?? null,
+      })
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'logActivity failed');
+    return rowToActivityLog(data as Record<string, unknown>);
+  }
+
+  async listActivityLogs(userId: string, limit = 50): Promise<ActivityLog[]> {
+    const { data, error } = await this.admin
+      .from('activity_logs')
+      .select()
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(error.message);
+    return (data as unknown[]).map((r) => rowToActivityLog(r as Record<string, unknown>));
+  }
+
+  // ─── Execution observability (reads) ────────────────────────────────────────
+
+  async listExecutionLogs(userId: string, limit = 50): Promise<ExecutionLog[]> {
+    const { data, error } = await this.admin
+      .from('execution_logs')
+      .select()
+      .eq('user_id', userId)
+      .order('timestamp', { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(error.message);
+    return (data as unknown[]).map((r) => rowToExecutionLog(r as Record<string, unknown>));
+  }
+
+  async listToolCalls(userId: string, limit = 50): Promise<ToolCall[]> {
+    const { data, error } = await this.admin
+      .from('tool_calls')
+      .select()
+      .eq('user_id', userId)
+      .order('started_at', { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(error.message);
+    return (data as unknown[]).map((r) => rowToToolCall(r as Record<string, unknown>));
   }
 
   // ─── Preferences ──────────────────────────────────────────────────────────
@@ -573,6 +734,68 @@ function rowToPreferences(r: Record<string, unknown>, userId: string): UserPrefe
     streamingEnabled: (r.streaming_enabled as boolean) ?? true,
     notificationsEnabled: (r.notifications_enabled as boolean) ?? true,
     keyboardShortcutsEnabled: (r.keyboard_shortcuts_enabled as boolean) ?? true,
+  };
+}
+
+function rowToNotification(r: Record<string, unknown>): Notification {
+  return {
+    id: r.id as string,
+    userId: r.user_id as string,
+    kind: r.kind as Notification['kind'],
+    title: r.title as string,
+    body: (r.body as string | null) ?? undefined,
+    read: (r.read as boolean) ?? false,
+    createdAt: r.created_at as string,
+  };
+}
+
+function rowToActivityLog(r: Record<string, unknown>): ActivityLog {
+  return {
+    id: r.id as string,
+    userId: r.user_id as string,
+    action: r.action as string,
+    entityType: (r.entity_type as string | null) ?? undefined,
+    entityId: (r.entity_id as string | null) ?? undefined,
+    metadata: (r.metadata as Record<string, unknown> | null) ?? undefined,
+    createdAt: r.created_at as string,
+  };
+}
+
+function rowToToolCall(r: Record<string, unknown>): ToolCall {
+  return {
+    id: r.id as string,
+    conversationId: (r.conversation_id as string | null) ?? undefined,
+    messageId: (r.message_id as string | null) ?? undefined,
+    toolName: r.tool_name as string,
+    arguments: (r.arguments as Record<string, unknown>) ?? {},
+    result: r.result ?? undefined,
+    status: r.status as ToolCall['status'],
+    error: (r.error as string | null) ?? undefined,
+    correlationId: r.correlation_id as string,
+    startedAt: r.started_at as string,
+    finishedAt: (r.finished_at as string | null) ?? undefined,
+    durationMs: (r.duration_ms as number | null) ?? undefined,
+    retryCount: (r.retry_count as number) ?? 0,
+  };
+}
+
+function rowToExecutionLog(r: Record<string, unknown>): ExecutionLog {
+  return {
+    id: r.id as string,
+    correlationId: r.correlation_id as string,
+    userId: (r.user_id as string | null) ?? undefined,
+    timestamp: r.timestamp as string,
+    latencyMs: r.latency_ms as number,
+    model: r.model as string,
+    promptTokenCount: (r.prompt_token_count as number | null) ?? undefined,
+    completionTokenCount: (r.completion_token_count as number | null) ?? undefined,
+    totalTokenCount: (r.total_token_count as number | null) ?? undefined,
+    estimatedCostUsd: (r.estimated_cost_usd as number | null) ?? undefined,
+    selectedTool: (r.selected_tool as string | null) ?? undefined,
+    arguments: (r.arguments as Record<string, unknown> | null) ?? undefined,
+    result: r.result ?? undefined,
+    error: (r.error as string | null) ?? undefined,
+    retryCount: (r.retry_count as number) ?? 0,
   };
 }
 

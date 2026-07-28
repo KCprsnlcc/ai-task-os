@@ -71,7 +71,7 @@ export function LoginPage() {
             <Sparkles className="h-6 w-6" />
           </div>
           <div className="text-center">
-            <h1 className="text-xl font-semibold">AI Task OS</h1>
+            <h1 className="text-xl font-semibold">Tusk</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {mode === 'login' ? 'Welcome back. Sign in to continue.' : 'Create an account to get started.'}
             </p>

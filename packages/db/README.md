@@ -1,6 +1,6 @@
-# @ai-task-os/db
+# @tusk/db
 
-Supabase (Postgres) SQL migrations for AI Task OS.
+Supabase (Postgres) SQL migrations for Tusk.
 
 ## Applying migrations
 

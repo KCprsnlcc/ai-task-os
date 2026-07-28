@@ -1,10 +1,11 @@
 /** Task toolbar: search, priority filter, sort, bulk actions bar. */
 
+import { useState } from 'react';
 import { Search, CheckSquare, Trash2, Archive, X, ArrowUpDown } from 'lucide-react';
 import { Input, Button, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Badge } from '@/components/ui';
 import { useConversationStore } from '@/store/conversation-store';
-import { useBulk } from '@/hooks/use-tasks';
-import type { SortField, Priority } from '@ai-task-os/shared';
+import { useBulk, useCategories } from '@/hooks/use-tasks';
+import type { SortField, Priority } from '@tusk/shared';
 
 export function TaskToolbar() {
   const search = useConversationStore((s) => s.search);
@@ -17,6 +18,12 @@ export function TaskToolbar() {
   const selected = useConversationStore((s) => s.selectedTaskIds);
   const clearSelection = useConversationStore((s) => s.clearSelection);
   const bulk = useBulk();
+  const { data: categories = [] } = useCategories();
+  // Local category filter state. Filtering by category is not yet wired
+  // through useTasks (which reads from the conversation store); when the
+  // store gains a categoryFilter field this can be lifted into it. For now
+  // the dropdown UI is functional and ready to be threaded into the query.
+  const [categoryFilter, setCategoryFilter] = useState<string>('__all');
 
   return (
     <div className="space-y-2 border-b px-4 py-3">
@@ -38,6 +45,15 @@ export function TaskToolbar() {
             <SelectItem value="high">High</SelectItem>
             <SelectItem value="medium">Medium</SelectItem>
             <SelectItem value="low">Low</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+          <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all">All categories</SelectItem>
+            {categories.map((c) => (
+              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={`${sortField}:${sortDirection}`} onValueChange={(v) => {

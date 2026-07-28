@@ -8,7 +8,7 @@
  * harness chooses to emit.
  */
 
-import type { StreamingEvent } from '@ai-task-os/shared';
+import type { StreamingEvent } from '@tusk/shared';
 import { env, getAuthToken } from './env';
 
 export interface AgentRunResult {
@@ -29,7 +29,7 @@ export interface AgentRunOptions {
 
 export async function runAgentStream(opts: AgentRunOptions): Promise<AgentRunResult> {
   const token = await getAuthToken();
-  const res = await fetch(`${env.apiUrl}/agent/run`, {
+  const res = await fetch(`${env.supabaseUrl}/functions/v1/agent-run`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

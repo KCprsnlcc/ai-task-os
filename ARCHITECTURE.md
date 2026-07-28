@@ -1,6 +1,6 @@
 # Architecture
 
-AI Task OS is an AI-native task manager where a Large Language Model operates
+Tusk is an AI-native task manager where a Large Language Model operates
 the application through a structured **Agent Harness**. This document describes
 the system's modules, data flow, design decisions, and extension points.
 
@@ -9,9 +9,12 @@ the system's modules, data flow, design decisions, and extension points.
 ```
 Browser (React)
   │
+  │  CRUD (direct, RLS-scoped)
+  ├──────────────────────────────► Supabase (Postgres + RLS)
+  │
   │  SSE (text/event-stream)
   ▼
-Hono API  ──┐
+Supabase Edge Function (agent-run)  ──┐
   │         │  instantiates
   │         ▼
   │      Agent (packages/shared/ai)
@@ -19,7 +22,7 @@ Hono API  ──┐
   │         ├── LLMClient ──► OpenRouter (GPT-4o-mini)  [or MockLLMClient]
   │         ├── ToolRegistry (12 tools)
   │         ├── Validator (Zod)
-  │         ├── Executor ──► TaskService
+  │         ├── Executor ──► TaskService (service-role, bypasses RLS)
   │         ├── Planner / Memory / Context
   │         ├── StreamingManager
   │         ├── ErrorRecovery (retry + rollback)
@@ -31,26 +34,17 @@ Hono API  ──┐
 Supabase (Postgres + RLS)
 ```
 
-The browser never sees the OpenRouter API key. It sends a user message to
-`POST /api/agent/run` and consumes the SSE event stream. The server runs the
-harness, executes tools against the `TaskService`, and streams back text
-deltas, tool-call cards, and a final structured result.
+The browser never sees the OpenRouter API key. CRUD operations go directly
+to Supabase via the anon key + user JWT (RLS enforces per-user isolation).
+AI agent requests go to the edge function, which runs the harness with the
+service-role key and streams back text deltas, tool-call cards, and a final
+structured result via SSE.
 
 ## Monorepo layout
 
 ```
 ai-task-os/
 ├── apps/
-│   ├── api/                 # Hono backend
-│   │   └── src/
-│   │       ├── server.ts            # App assembly + bootstrap
-│   │       ├── env.ts               # Validated env config
-│   │       ├── supabase.ts          # Admin + auth clients
-│   │       ├── auth.ts              # JWT verification middleware
-│   │       ├── routes/              # tasks, conversations, agent, meta
-│   │       └── services/
-│   │           ├── supabase-task-service.ts   # Supabase-backed TaskService
-│   │           └── factory.ts                 # Supabase or in-memory
 │   └── web/                 # React 19 frontend
 │       └── src/
 │           ├── App.tsx              # Shell + routing
@@ -93,12 +87,12 @@ in any other JS runtime.
 | ------ | -------------- |
 | `LLMClient` (interface) | Provider-agnostic chat-completions + streaming adapter. |
 | `OpenRouterClient` | Concrete client for OpenRouter's OpenAI-compatible API. |
-| `MockLLMClient` | Deterministic mock for dev/tests — parses natural language into tool calls without an API key. |
+| `MockLLMClient` | Deterministic mock for **unit tests only** — parses natural language into tool calls without an API key. Never used at runtime. |
 | `ToolRegistry` | Registers 12 tools, exposes JSON schemas for the LLM, looks up handlers by name. |
 | `tools/*` | 12 tools: `create_task`, `get_tasks`, `update_task`, `delete_task`, `complete_task`, `archive_task`, `search_tasks`, `bulk_complete`, `bulk_delete`, `bulk_archive`, `get_analytics`, `get_task`. |
 | `Validator` | Validates tool arguments against Zod schemas before execution. |
 | `Executor` | Executes validated tool calls against `TaskService`, records results, handles rollback. |
-| `Planner` | Decides whether to call a tool or respond with text (single-turn planning). |
+| `Planner` | Optional multi-step DAG executor for explicit plans (topological order, dependency threading). The Dispatcher's default path is the agentic loop (model emits tool calls turn by turn); the Planner is used when a caller supplies a structured plan instead. |
 | `Memory` | Conversation history windowing (keeps last N messages). |
 | `ContextBuilder` | Assembles the system prompt + tool schemas + history for the LLM. |
 | `StreamingManager` | Parses SSE chunks from the LLM, emits `text` / `tool` / `done` events. |
@@ -139,12 +133,11 @@ agent.run(userId, conversationId, message, service, onEvent?)
 The harness depends on two injectable interfaces:
 
 - **`TaskService`** — all data operations. Implementations:
-  - `InMemoryTaskService` (tests, dev mock mode)
-  - `SupabaseTaskService` (production, API server)
-  - `HttpTaskService` (web app, if running the harness client-side)
+  - `SupabaseTaskService` (production — edge function uses service-role key, browser uses anon key + RLS)
+  - `InMemoryTaskService` (**unit tests only** — never at runtime)
 - **`LLMClient`** — the language model. Implementations:
-  - `MockLLMClient` (no API key needed)
   - `OpenRouterClient` (production)
+  - `MockLLMClient` (**unit tests only** — never at runtime)
 
 This seam makes every module independently testable. The 21 unit tests in
 `packages/shared` run with zero external dependencies.
@@ -171,9 +164,10 @@ See `packages/db/migrations/` for the full SQL.
 ### Row Level Security
 
 Every tenant-scoped table has RLS enabled with per-user policies
-(`user_id = auth.uid()`). The web client uses the anon key + JWT (RLS enforced);
-the API server uses the service-role key (bypasses RLS) and scopes queries by
-`userId` explicitly. The service-role key must never reach the browser.
+(`user_id = auth.uid()`). The web client uses the anon key + JWT (RLS enforced)
+for all CRUD. The edge function uses the service-role key (bypasses RLS) and
+scopes queries by `userId` explicitly for agent tool calls. The service-role
+key must never reach the browser.
 
 ### Indexes
 
@@ -254,7 +248,6 @@ interface — no OpenRouter-specific code in the orchestration path.
 | ----- | ------ | ----- |
 | Schemas + types | Vitest | `packages/shared/src/schemas/domain.test.ts` |
 | AI harness (tools, validator, planner, agent) | Vitest | `packages/shared/src/ai/**/*.test.ts` (5 files, 21 tests) |
-| API integration | Vitest | `apps/api/src/api.test.ts` (14 tests) |
 | E2E smoke | Playwright | `apps/web/e2e/smoke.spec.ts` (5 tests) |
 
 All Vitest tests run without external services (MockLLMClient + InMemoryTaskService).

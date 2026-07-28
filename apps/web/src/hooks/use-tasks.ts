@@ -1,14 +1,14 @@
 /** Task data hooks (TanStack Query). Server cache + mutations with optimistic UI. */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, HttpTaskService } from '@/lib/api';
-import type { Task, TaskCreateInput, TaskUpdateInput, TaskQuery, Priority } from '@ai-task-os/shared';
+import { SupabaseTaskService } from '@/lib/supabase-task-service';
+import type { Task, TaskCreateInput, TaskUpdateInput, TaskQuery, Priority, Notification } from '@tusk/shared';
 import { useConversationStore } from '@/store/conversation-store';
 import { toast } from '@/store/notification-store';
 
-const service = new HttpTaskService();
-// The API extracts the real userId from the JWT; this placeholder satisfies
-// the TaskService interface but is never used server-side.
+const service = new SupabaseTaskService();
+// RLS scopes all queries to the authenticated user; this placeholder satisfies
+// the TaskService interface but is never used for scoping.
 const USER_ID_PLACEHOLDER = 'auth-user';
 
 function viewToQuery(view: string, search: string, priority: Priority | 'all', sortField: string, sortDirection: string): TaskQuery {
@@ -60,6 +60,18 @@ export function useTask(id: string | null) {
     queryKey: taskKeys.detail(id ?? ''),
     queryFn: async () => (id ? service.getTask(USER_ID_PLACEHOLDER, id) : null),
     enabled: !!id,
+  });
+}
+
+/**
+ * All tasks across every status (no status filter). Used by Kanban and
+ * Calendar views which need to show active + completed + archived together.
+ */
+export function useAllTasks() {
+  return useQuery({
+    queryKey: ['tasks', 'all-statuses'],
+    queryFn: async () =>
+      service.getTasks(USER_ID_PLACEHOLDER, { sortField: 'priority', sortDirection: 'desc' }),
   });
 }
 
@@ -177,13 +189,57 @@ export function useLabels() {
 export function useCategories() {
   return useQuery({ queryKey: ['categories'], queryFn: () => service.listCategories(USER_ID_PLACEHOLDER) });
 }
+export function useCreateCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; color?: string }) => service.createCategory(USER_ID_PLACEHOLDER, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['categories'] }),
+  });
+}
+export function useUpdateCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...patch }: { id: string; name?: string; color?: string }) =>
+      service.updateCategory(USER_ID_PLACEHOLDER, id, patch),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['categories'] }),
+  });
+}
+export function useDeleteCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => service.deleteCategory(USER_ID_PLACEHOLDER, id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['categories'] }),
+  });
+}
+export function useCreateLabel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; color?: string }) => service.createLabel(USER_ID_PLACEHOLDER, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['labels'] }),
+  });
+}
+export function useUpdateLabel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...patch }: { id: string; name?: string; color?: string }) =>
+      service.updateLabel(USER_ID_PLACEHOLDER, id, patch),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['labels'] }),
+  });
+}
+export function useDeleteLabel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => service.deleteLabel(USER_ID_PLACEHOLDER, id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['labels'] }),
+  });
+}
 export function usePreferences() {
   return useQuery({ queryKey: ['preferences'], queryFn: () => service.getPreferences(USER_ID_PLACEHOLDER) });
 }
 export function useUpdatePreferences() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Parameters<HttpTaskService['updatePreferences']>[1]) =>
+    mutationFn: (patch: Parameters<SupabaseTaskService['updatePreferences']>[1]) =>
       service.updatePreferences(USER_ID_PLACEHOLDER, patch),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['preferences'] }),
   });
@@ -212,6 +268,14 @@ export function useDeleteConversation() {
     onSuccess: () => qc.invalidateQueries({ queryKey: conversationKeys.all }),
   });
 }
+export function useUpdateConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, title, pinned }: { id: string; title?: string; pinned?: boolean }) =>
+      service.updateConversation(USER_ID_PLACEHOLDER, id, { title, pinned }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: conversationKeys.all }),
+  });
+}
 export function useMessages(conversationId: string | null) {
   return useQuery({
     queryKey: conversationKeys.messages(conversationId ?? ''),
@@ -220,5 +284,47 @@ export function useMessages(conversationId: string | null) {
   });
 }
 
-// Re-export api for convenience.
-export { api };
+// Notifications
+export const notificationKeys = {
+  all: ['notifications'] as const,
+};
+
+export type NotificationCreateInput = {
+  kind: Notification['kind'];
+  title: string;
+  body?: string;
+};
+
+export function useNotifications() {
+  return useQuery({
+    queryKey: notificationKeys.all,
+    queryFn: async () => service.listNotifications(USER_ID_PLACEHOLDER),
+  });
+}
+
+export function useCreateNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NotificationCreateInput) => service.createNotification(USER_ID_PLACEHOLDER, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: notificationKeys.all }),
+  });
+}
+
+export function useMarkNotificationRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, read }: { id: string; read: boolean }) =>
+      service.markNotificationRead(USER_ID_PLACEHOLDER, id, read),
+    onSuccess: () => qc.invalidateQueries({ queryKey: notificationKeys.all }),
+  });
+}
+
+export function useDeleteNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => service.deleteNotification(USER_ID_PLACEHOLDER, id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: notificationKeys.all }),
+  });
+}
+
+

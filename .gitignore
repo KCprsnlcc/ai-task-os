@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 .pnpm-store/
+.mcp.json
 
 # Build outputs
 dist/
@@ -8,6 +9,9 @@ build/
 *.tsbuildinfo
 .turbo/
 coverage/
+
+# Edge function bundle (generated)
+supabase/functions/agent-run/edge-bundle.js
 
 # Env
 .env

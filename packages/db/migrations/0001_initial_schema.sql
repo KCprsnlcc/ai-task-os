@@ -1,5 +1,5 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- AI Task OS — Schema migration 0001: initial tables
+-- Tusk — Schema migration 0001: initial tables
 --
 -- Apply this in the Supabase SQL editor (or via the Supabase MCP server).
 -- Idempotent-ish: uses CREATE TABLE IF NOT EXISTS. Run in order with 0002.

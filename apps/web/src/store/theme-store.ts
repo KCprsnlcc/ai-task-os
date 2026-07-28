@@ -1,7 +1,7 @@
 /** Theme store — light/dark/system with DOM class application. */
 
 import { create } from 'zustand';
-import type { Theme } from '@ai-task-os/shared';
+import type { Theme } from '@tusk/shared';
 
 interface ThemeState {
   theme: Theme;

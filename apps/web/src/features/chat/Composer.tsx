@@ -1,10 +1,32 @@
-/** Composer — the bottom AI prompt input with quick-action suggestions. */
+/**
+ * Composer — the bottom AI prompt input with quick-action suggestions.
+ *
+ * Supports file attachments (Paperclip) and voice input (Mic).
+ * Attachments are read as text for text-like files, or summarized as
+ * metadata placeholders for images and other binary files, then appended
+ * to the outgoing message. Voice input uses the Web Speech API.
+ */
 
 import { useState, useRef, useEffect } from 'react';
-import { Send, Square, Paperclip, Mic, Sparkles } from 'lucide-react';
+import { Send, Square, Paperclip, Mic, Sparkles, X } from 'lucide-react';
 import { Button, Textarea } from '@/components/ui';
 import { useAgent } from '@/hooks/use-agent';
+import { toast } from '@/store/notification-store';
 import { cn } from '@/lib/utils';
+
+// Minimal Web Speech API typing — the standard lib does not ship these.
+// Kept loose (`any`) intentionally; do not expand into a separate .d.ts.
+type SpeechRecognitionLike = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+  onresult: ((event: any) => void) | null;
+  onerror: ((event: any) => void) | null;
+  onend: ((event: any) => void) | null;
+};
 
 const SUGGESTIONS = [
   'Create a task to finish my proposal tomorrow at 3 PM',
@@ -13,11 +35,70 @@ const SUGGESTIONS = [
   'Summarize what I should accomplish this week',
 ];
 
+const TEXT_EXTENSIONS = new Set([
+  'txt',
+  'md',
+  'json',
+  'csv',
+  'js',
+  'ts',
+  'py',
+  'html',
+  'css',
+  'xml',
+  'yaml',
+  'yml',
+]);
+
+const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
+
+function extOf(name: string): string {
+  const i = name.lastIndexOf('.');
+  return i >= 0 ? name.slice(i + 1).toLowerCase() : '';
+}
+
+function isImage(file: File): boolean {
+  return file.type.startsWith('image/') || IMAGE_EXTENSIONS.has(extOf(file.name));
+}
+
+function isText(file: File): boolean {
+  if (file.type.startsWith('text/')) return true;
+  const t = file.type;
+  if (t === 'application/json' || t === 'application/xml' || t === 'application/yaml') return true;
+  return TEXT_EXTENSIONS.has(extOf(file.name));
+}
+
+/** Build the outgoing message text by appending attachment contents to `base`. */
+async function buildMessageWithAttachments(base: string, files: File[]): Promise<string> {
+  let out = base;
+  for (const file of files) {
+    if (isText(file)) {
+      const content = await file.text();
+      out += `\n\n--- Attached: ${file.name} ---\n${content}\n--- End attachment ---`;
+    } else if (isImage(file)) {
+      out += `\n\n[Attached image: ${file.name} (${file.type}, ${file.size} bytes)]`;
+    } else {
+      out += `\n\n[Attached file: ${file.name} (${file.type || 'unknown type'}, ${file.size} bytes)]`;
+    }
+  }
+  return out;
+}
+
 export function Composer() {
   const [value, setValue] = useState('');
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const [isRecording, setIsRecording] = useState(false);
+  const [interim, setInterim] = useState('');
   const { send, stop, status } = useAgent();
   const ref = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const busy = status !== 'idle';
+
+  // Web Speech API availability (guarded for unsupported browsers).
+  const SpeechRecognitionCtor =
+    (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  const voiceSupported = Boolean(SpeechRecognitionCtor);
 
   useEffect(() => {
     if (ref.current) {
@@ -26,16 +107,86 @@ export function Composer() {
     }
   }, [value]);
 
-  const submit = () => {
+  const submit = async () => {
     if (busy) return;
-    send(value);
+    const text = value;
+    const files = attachments;
+    const combined = await buildMessageWithAttachments(text, files);
+    send(combined);
     setValue('');
+    setAttachments([]);
+    setInterim('');
+  };
+
+  const pickFiles = () => fileInputRef.current?.click();
+
+  const removeAttachment = (idx: number) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const toggleRecording = () => {
+    if (!voiceSupported) {
+      toast.error('Voice input not supported in this browser');
+      return;
+    }
+    if (isRecording) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const recognition: SpeechRecognitionLike = new SpeechRecognitionCtor();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    let finalBuffer = '';
+
+    // Track the committed final text length so interim/final updates can
+    // cleanly replace only the spoken portion without clobbering user edits.
+    let finalBaseLen = value.length;
+    let finalBaseLenPrefix = value;
+
+    recognition.onresult = (event: any) => {
+      let interimText = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        if (result.isFinal) {
+          finalBuffer += result[0].transcript;
+        } else {
+          interimText += result[0].transcript;
+        }
+      }
+      // Replace the previously-committed final portion + interim with the
+      // latest final buffer, so the textarea reflects accumulated finals.
+      setValue((prev) => {
+        const base = prev.slice(finalBaseLen);
+        return finalBaseLenPrefix + finalBuffer + base;
+      });
+      setInterim(interimText);
+    };
+
+    recognition.onerror = () => {
+      setIsRecording(false);
+      setInterim('');
+    };
+
+    recognition.onend = () => {
+      setIsRecording(false);
+      setInterim('');
+    };
+
+    recognitionRef.current = recognition;
+    setIsRecording(true);
+    try {
+      recognition.start();
+    } catch {
+      setIsRecording(false);
+    }
   };
 
   return (
     <div className="border-t bg-background px-4 pb-4 pt-3">
       <div className="mx-auto max-w-3xl">
-        {value.trim().length === 0 && !busy && (
+        {value.trim().length === 0 && !busy && attachments.length === 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
             {SUGGESTIONS.map((s) => (
               <button
@@ -48,13 +199,63 @@ export function Composer() {
             ))}
           </div>
         )}
+
+        {attachments.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {attachments.map((file, idx) => (
+              <span
+                key={`${file.name}-${idx}`}
+                className="inline-flex items-center gap-1.5 rounded-md border bg-muted/40 py-1 pl-1 pr-1.5 text-xs"
+              >
+                {isImage(file) ? (
+                  <img
+                    src={URL.createObjectURL(file)}
+                    alt={file.name}
+                    className="h-5 w-5 rounded object-cover"
+                  />
+                ) : (
+                  <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />
+                )}
+                <span className="max-w-[160px] truncate">{file.name}</span>
+                <button
+                  onClick={() => removeAttachment(idx)}
+                  className="rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  aria-label={`Remove ${file.name}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
         <div className="flex items-end gap-2 rounded-xl border bg-card p-2 shadow-sm focus-within:ring-2 focus-within:ring-ring">
-          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Attach" disabled>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              const picked = e.target.files;
+              if (picked && picked.length > 0) {
+                setAttachments((prev) => [...prev, ...Array.from(picked)]);
+              }
+              e.target.value = '';
+            }}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 shrink-0"
+            aria-label="Attach files"
+            onClick={pickFiles}
+          >
             <Paperclip className="h-4 w-4" />
           </Button>
           <Textarea
             ref={ref}
             value={value}
+            data-composer
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -66,19 +267,42 @@ export function Composer() {
             rows={1}
             className={cn('min-h-[40px] flex-1 resize-none border-0 bg-transparent px-1 shadow-none focus-visible:ring-0')}
           />
-          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Voice" disabled>
-            <Mic className="h-4 w-4" />
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn('h-8 w-8 shrink-0', isRecording && 'relative')}
+            aria-label={isRecording ? 'Stop voice input' : 'Start voice input'}
+            disabled={!voiceSupported}
+            onClick={toggleRecording}
+          >
+            <Mic className={cn('h-4 w-4', isRecording && 'text-red-500')} />
+            {isRecording && (
+              <span className="absolute inset-0 rounded-md ring-2 ring-red-500/60 animate-pulse" />
+            )}
           </Button>
           {busy ? (
             <Button variant="destructive" size="icon" className="h-8 w-8 shrink-0" onClick={stop} aria-label="Stop">
               <Square className="h-4 w-4" />
             </Button>
           ) : (
-            <Button size="icon" className="h-8 w-8 shrink-0" onClick={submit} disabled={!value.trim()} aria-label="Send">
+            <Button
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              onClick={submit}
+              disabled={!value.trim() && attachments.length === 0}
+              aria-label="Send"
+            >
               <Send className="h-4 w-4" />
             </Button>
           )}
         </div>
+
+        {isRecording && interim && (
+          <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
+            Listening: {interim}
+          </p>
+        )}
+
         <p className="mt-1.5 flex items-center justify-center gap-1 text-center text-[11px] text-muted-foreground">
           <Sparkles className="h-3 w-3" /> The AI operates your tasks autonomously via tools. Press Enter to send.
         </p>
