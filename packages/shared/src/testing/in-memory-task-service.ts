@@ -4,11 +4,10 @@
  * A complete, deterministic `TaskService` implementation backed by an in-memory
  * `Map`. Used by:
  *  - the Vitest harness/tool tests (no network, no Supabase)
- *  - the web app's offline fallback when Supabase env vars are absent
  *
- * It is NOT a production datastore. It enforces per-user scoping (data is
- * partitioned by userId) and mimics the behaviour of the Supabase-backed
- * implementation so tests are representative.
+ * It is NOT a production datastore and is never used at runtime. It enforces
+ * per-user scoping (data is partitioned by userId) and mimics the behaviour of
+ * the Supabase-backed implementation so tests are representative.
  */
 
 import type { TaskService, TaskQuery } from '../ai/types';

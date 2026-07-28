@@ -19,7 +19,6 @@ export function useAgent() {
   const agent = useAgentStore();
   const exec = useExecutionStore();
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
-  const setInspectedTask = useConversationStore((s) => s.setInspectedTask);
   const abortRef = useRef<AbortController | null>(null);
 
   const send = useCallback(
@@ -70,7 +69,7 @@ export function useAgent() {
         abortRef.current = null;
       }
     },
-    [activeConversationId, agent, exec, qc, setInspectedTask],
+    [activeConversationId, agent, exec, qc],
   );
 
   const stop = useCallback(() => {

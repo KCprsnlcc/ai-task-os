@@ -21,7 +21,6 @@ import { streamSSE } from 'hono/streaming';
 import {
   Agent,
   OpenRouterClient,
-  MockLLMClient,
   ConsoleExecutionLogger,
   type StreamingEvent,
 } from '@ai-task-os/shared';

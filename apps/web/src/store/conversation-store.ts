@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import type { Conversation, ViewId, SortField, SortDirection, Priority } from '@ai-task-os/shared';
+import { useSettingsStore } from './settings-store';
 
 interface ConversationState {
   activeConversationId: string | null;
@@ -53,7 +54,13 @@ export const useConversationStore = create<ConversationState>((set) => ({
   clearSelection: () => set({ selectedTaskIds: [] }),
 
   inspectedTaskId: null,
-  setInspectedTask: (id) => set({ inspectedTaskId: id, contextPanelOpen: id ? true : undefined } as Partial<ConversationState>),
+  setInspectedTask: (id) => {
+    set({ inspectedTaskId: id });
+    // Open the context panel when a task is inspected; leave closing to the
+    // inspector's own close button (which calls setInspectedTask(null) +
+    // setContextPanel(false)).
+    if (id) useSettingsStore.getState().setContextPanel(true);
+  },
 }));
 
 // Re-export Conversation type for convenience.

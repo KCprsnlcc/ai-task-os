@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 .pnpm-store/
+.mcp.json
 
 # Build outputs
 dist/

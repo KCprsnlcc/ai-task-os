@@ -18,22 +18,3 @@ export async function getAuthToken(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.access_token ?? null;
 }
-
-/**
- * Synchronous token getter — reads from the in-memory session cache. Useful for
- * the initial fetch before the async getSession resolves. Falls back to null.
- */
-export function getAuthTokenSync(): string | null {
-  // supabase-js stores the session in localStorage; we can read it synchronously.
-  try {
-    const key = `sb-${env.supabaseUrl.replace(/^https?:\/\//, '').replace(/[^a-z0-9]/gi, '')}-auth-token`;
-    const raw = localStorage.getItem(key);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { access_token?: string };
-      return parsed.access_token ?? null;
-    }
-  } catch {
-    /* ignore */
-  }
-  return null;
-}

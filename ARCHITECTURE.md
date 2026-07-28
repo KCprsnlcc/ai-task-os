@@ -93,12 +93,12 @@ in any other JS runtime.
 | ------ | -------------- |
 | `LLMClient` (interface) | Provider-agnostic chat-completions + streaming adapter. |
 | `OpenRouterClient` | Concrete client for OpenRouter's OpenAI-compatible API. |
-| `MockLLMClient` | Deterministic mock for dev/tests — parses natural language into tool calls without an API key. |
+| `MockLLMClient` | Deterministic mock for **unit tests only** — parses natural language into tool calls without an API key. Never used at runtime. |
 | `ToolRegistry` | Registers 12 tools, exposes JSON schemas for the LLM, looks up handlers by name. |
 | `tools/*` | 12 tools: `create_task`, `get_tasks`, `update_task`, `delete_task`, `complete_task`, `archive_task`, `search_tasks`, `bulk_complete`, `bulk_delete`, `bulk_archive`, `get_analytics`, `get_task`. |
 | `Validator` | Validates tool arguments against Zod schemas before execution. |
 | `Executor` | Executes validated tool calls against `TaskService`, records results, handles rollback. |
-| `Planner` | Decides whether to call a tool or respond with text (single-turn planning). |
+| `Planner` | Optional multi-step DAG executor for explicit plans (topological order, dependency threading). The Dispatcher's default path is the agentic loop (model emits tool calls turn by turn); the Planner is used when a caller supplies a structured plan instead. |
 | `Memory` | Conversation history windowing (keeps last N messages). |
 | `ContextBuilder` | Assembles the system prompt + tool schemas + history for the LLM. |
 | `StreamingManager` | Parses SSE chunks from the LLM, emits `text` / `tool` / `done` events. |
@@ -139,12 +139,12 @@ agent.run(userId, conversationId, message, service, onEvent?)
 The harness depends on two injectable interfaces:
 
 - **`TaskService`** — all data operations. Implementations:
-  - `InMemoryTaskService` (tests, dev mock mode)
   - `SupabaseTaskService` (production, API server)
   - `HttpTaskService` (web app, if running the harness client-side)
+  - `InMemoryTaskService` (**unit tests only** — never at runtime)
 - **`LLMClient`** — the language model. Implementations:
-  - `MockLLMClient` (no API key needed)
   - `OpenRouterClient` (production)
+  - `MockLLMClient` (**unit tests only** — never at runtime)
 
 This seam makes every module independently testable. The 21 unit tests in
 `packages/shared` run with zero external dependencies.

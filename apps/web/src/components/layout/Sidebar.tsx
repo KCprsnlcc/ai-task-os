@@ -3,7 +3,6 @@
  * Collapsible. ChatGPT-inspired minimal aesthetic.
  */
 
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus,
   MessageSquare,
@@ -218,7 +217,3 @@ function ConversationRow({
     </div>
   );
 }
-
-// Keep AnimatePresence import used (for future collapse animation).
-void AnimatePresence;
-void motion;
