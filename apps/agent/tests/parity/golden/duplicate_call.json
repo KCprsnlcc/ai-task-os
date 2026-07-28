@@ -1,0 +1,14 @@
+{
+  "input": "show me my active tasks again",
+  "events": [
+    "data: {\"type\":\"paused\",\"reason\":\"tool_calls\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"get_tasks\",\"status\":\"validated\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"get_tasks\",\"status\":\"executing\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"get_tasks\",\"status\":\"success\"}\n\n",
+    "data: {\"type\":\"resumed\"}\n\n",
+    "data: {\"type\":\"paused\",\"reason\":\"tool_calls\"}\n\n",
+    "data: {\"type\":\"resumed\"}\n\n",
+    "data: {\"type\":\"done\",\"content\":\"\"}\n\n",
+    "data: {\"type\":\"result\",\"assistantText\":\"Done.\",\"toolCalls\":[{\"id\":\"call_1_0\",\"toolName\":\"get_tasks\",\"arguments\":{\"status\":\"active\"},\"result\":{\"tasks\":[],\"count\":0},\"status\":\"success\",\"correlationId\":\"corr_1785271651300_7p9dku\",\"startedAt\":\"2026-07-28T20:47:31.302Z\",\"finishedAt\":\"2026-07-28T20:47:31.302Z\",\"durationMs\":0,\"retryCount\":0}],\"executionResults\":[{\"ok\":true,\"toolName\":\"get_tasks\",\"args\":{\"status\":\"active\"},\"result\":{\"tasks\":[],\"count\":0},\"durationMs\":0,\"attempts\":1}],\"correlationId\":\"corr_1785271651300_7p9dku\",\"turns\":2,\"model\":\"mock/duplicate\",\"promptTokenCount\":16,\"completionTokenCount\":16,\"totalTokenCount\":32,\"estimatedCostUsd\":0.000012}\n\n"
+  ]
+}

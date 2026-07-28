@@ -1,0 +1,13 @@
+{
+  "input": "Create a task to finish my proposal tomorrow at 3 PM",
+  "events": [
+    "data: {\"type\":\"paused\",\"reason\":\"tool_calls\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"create_task\",\"status\":\"validated\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"create_task\",\"status\":\"executing\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"create_task\",\"status\":\"success\"}\n\n",
+    "data: {\"type\":\"resumed\"}\n\n",
+    "data: {\"type\":\"text\",\"delta\":\"Done. Let me know what else you need.\"}\n\n",
+    "data: {\"type\":\"done\",\"content\":\"Done. Let me know what else you need.\"}\n\n",
+    "data: {\"type\":\"result\",\"assistantText\":\"Done. Let me know what else you need.\",\"toolCalls\":[{\"id\":\"call_1_0\",\"toolName\":\"create_task\",\"arguments\":{\"title\":\"to finish my proposal tomorrow at 3 pm\",\"priority\":\"medium\",\"dueDate\":\"2026-07-30T07:00:00.000Z\"},\"result\":{\"task\":{\"id\":\"task_3\",\"userId\":\"user_1\",\"title\":\"to finish my proposal tomorrow at 3 pm\",\"priority\":\"medium\",\"status\":\"active\",\"categoryId\":null,\"labels\":[],\"dueDate\":\"2026-07-30T07:00:00.000Z\",\"reminderAt\":null,\"completedAt\":null,\"archivedAt\":null,\"order\":0,\"createdAt\":\"2026-07-28T20:47:31.265Z\",\"updatedAt\":\"2026-07-28T20:47:31.265Z\"},\"created\":true},\"status\":\"success\",\"correlationId\":\"corr_1785271651257_sg6je6\",\"startedAt\":\"2026-07-28T20:47:31.266Z\",\"finishedAt\":\"2026-07-28T20:47:31.266Z\",\"durationMs\":2,\"retryCount\":0}],\"executionResults\":[{\"ok\":true,\"toolName\":\"create_task\",\"args\":{\"title\":\"to finish my proposal tomorrow at 3 pm\",\"priority\":\"medium\",\"status\":\"active\",\"labels\":[],\"dueDate\":\"2026-07-30T07:00:00.000Z\",\"order\":0},\"result\":{\"task\":{\"id\":\"task_3\",\"userId\":\"user_1\",\"title\":\"to finish my proposal tomorrow at 3 pm\",\"priority\":\"medium\",\"status\":\"active\",\"categoryId\":null,\"labels\":[],\"dueDate\":\"2026-07-30T07:00:00.000Z\",\"reminderAt\":null,\"completedAt\":null,\"archivedAt\":null,\"order\":0,\"createdAt\":\"2026-07-28T20:47:31.265Z\",\"updatedAt\":\"2026-07-28T20:47:31.265Z\"},\"created\":true},\"durationMs\":2,\"attempts\":1}],\"correlationId\":\"corr_1785271651257_sg6je6\",\"turns\":2,\"model\":\"mock/gpt-4o-mini\",\"promptTokenCount\":26,\"completionTokenCount\":18,\"totalTokenCount\":44,\"estimatedCostUsd\":0.000015}\n\n"
+  ]
+}
