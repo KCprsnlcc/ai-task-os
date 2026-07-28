@@ -24,36 +24,35 @@ pnpm format:check     # prettier check
 ### packages/shared
 
 ```bash
-pnpm --filter @tusk/shared build
-pnpm --filter @tusk/shared test
-pnpm --filter @tusk/shared typecheck
+pnpm --filter @ai-task-os/shared build
+pnpm --filter @ai-task-os/shared test
+pnpm --filter @ai-task-os/shared typecheck
 ```
 
 ### apps/api
 
 ```bash
-pnpm --filter @tusk/api dev        # Hono dev server (port 8787)
-pnpm --filter @tusk/api build
-pnpm --filter @tusk/api test
+pnpm --filter @ai-task-os/api dev        # Hono dev server (port 8787)
+pnpm --filter @ai-task-os/api build
+pnpm --filter @ai-task-os/api test
 ```
 
 ### apps/web
 
 ```bash
-pnpm --filter @tusk/web dev        # Vite dev server (port 5173)
-pnpm --filter @tusk/web build
-pnpm --filter @tusk/web typecheck
-pnpm --filter @tusk/web test:e2e   # Playwright
+pnpm --filter @ai-task-ost/web dev        # Vite dev server (port 5173)
+pnpm --filter @ai-task-os/web build
+pnpm --filter @ai-task-os/web typecheck
+pnpm --filter @ai-task-os/web test:e2e   # Playwright
 ```
 
 ## Environment
 
 - Copy `.env.example` to `.env` at root and into `apps/api` / `apps/web` as needed.
-- `OPENROUTER_API_KEY` is **required** — there is no mock fallback at runtime.
-  `MockLLMClient` is used only by the Vitest unit tests.
+- `OPENROUTER_API_KEY` is **optional** — the harness falls back to `MockLLMClient`.
 - `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` (api) and `VITE_SUPABASE_URL` /
-  `VITE_SUPABASE_ANON_KEY` (web) are required. There is no in-memory fallback
-  at runtime; `InMemoryTaskService` is used only by the Vitest unit tests.
+  `VITE_SUPABASE_ANON_KEY` (web) are required for real data; the web app also
+  ships an in-memory fallback store for offline development.
 
 ## Verification checklist before declaring done
 

@@ -113,6 +113,7 @@ export class Dispatcher {
     };
 
     // Agentic loop: call model → execute tools → feed results back → repeat.
+    const seenCalls = new Set<string>();
     while (turns < maxTurns) {
       turns++;
       await this.deps.memory.compactIfNeeded();
@@ -157,16 +158,28 @@ export class Dispatcher {
 
       const recentCalls = new Set<string>();
       let turnHadFailure = false;
+      let allDuplicates = true;
 
       for (const call of parsed.toolCalls) {
         if (call.parseError) {
           // Feed parse error back to model rather than executing.
           this.deps.memory.appendMessage(toolResultMessage(req.conversationId, call, `Invalid JSON: ${call.parseError}`));
           turnHadFailure = true;
+          allDuplicates = false;
           continue;
         }
+        const callKey = `${call.name}:${JSON.stringify(call.arguments)}`;
+        if (seenCalls.has(callKey)) {
+          // Skip duplicate tool call — tell the model it was already done.
+          this.deps.memory.appendMessage(
+            toolResultMessage(req.conversationId, call, `Already executed: ${call.name}. Do not repeat the same tool call.`),
+          );
+          continue;
+        }
+        seenCalls.add(callKey);
+        allDuplicates = false;
         const result = await this.deps.executor.execute(call.name, call.arguments, ctx, recentCalls);
-        recentCalls.add(`${call.name}:${JSON.stringify(call.arguments)}`);
+        recentCalls.add(callKey);
         allResults.push(result);
         const recorded = toToolCallRecord(call, result, correlationId);
         allToolCalls.push(recorded);
@@ -191,6 +204,11 @@ export class Dispatcher {
 
       // If every call failed validation/parse, stop to avoid a tight loop.
       if (turnHadFailure && allResults.slice(-parsed.toolCalls.length).every((r) => !r.ok)) {
+        streaming?.done();
+        break;
+      }
+      // If every call was a duplicate, the model is stuck in a loop — stop.
+      if (allDuplicates) {
         streaming?.done();
         break;
       }
