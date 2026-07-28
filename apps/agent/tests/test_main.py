@@ -30,4 +30,10 @@ def test_agent_run_streams_sse(client: TestClient, monkeypatch: pytest.MonkeyPat
     assert res.status_code == 200
     assert "text/event-stream" in res.headers["content-type"]
     body = res.text
+    # Verify the exact SSE wire format: ``data: <json>\n\n`` (double newline).
+    # The result frame is the terminal event; its JSON body carries additional
+    # fields beyond ``type``, so we assert the frame is present and that frames
+    # are terminated by a double newline (``}\n\n``) — the single-newline
+    # output that a stripped-string yield would produce must not appear.
     assert 'data: {"type":"result"' in body
+    assert "}\n\n" in body

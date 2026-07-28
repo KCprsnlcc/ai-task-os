@@ -9,9 +9,10 @@ the client using ``sse-starlette``'s ``EventSourceResponse``.
 The SSE wire contract (``data: <json>\\n\\n``) is owned by
 ``agent.sse_emitter.SSEEventEmitter``. The emitter is constructed with a
 ``send`` callable that pushes each fully-formed frame onto an ``asyncio.Queue``;
-a concurrent generator drains the queue and hands the JSON body to
-``EventSourceResponse``, which re-applies the ``data:`` prefix and the SSE
-separator. Running ``run_graph`` as a background task alongside the generator
+a concurrent generator drains the queue and yields each frame as bytes to
+``EventSourceResponse``, which passes byte payloads through unchanged (its
+``ensure_bytes`` short-circuits for bytes), preserving the exact double-newline
+wire format. Running ``run_graph`` as a background task alongside the generator
 is what makes the stream truly incremental rather than buffered.
 
 Authentication is delegated to ``agent.auth.require_user`` (defense-in-depth
@@ -90,7 +91,7 @@ async def agent_run(
     service = _build_service(settings)
     llm = _build_llm(settings)
 
-    async def event_gen() -> AsyncIterator[str]:
+    async def event_gen() -> AsyncIterator[bytes]:
         # Bridge between the emitter's synchronous ``send`` callback and the
         # async generator consumed by EventSourceResponse. ``None`` is the
         # sentinel signalling end-of-stream.
@@ -115,16 +116,18 @@ async def agent_run(
                 frame = await queue.get()
                 if frame is None:
                     break
-                # The emitter produces full ``data: <json>\n\n`` frames;
-                # EventSourceResponse re-applies the ``data:`` prefix and SSE
-                # separator, so we yield only the JSON body to preserve the
-                # exact wire format (no double ``data:`` prefix).
-                yield frame.removeprefix("data: ").removesuffix("\n\n")
+                # The emitter produces full ``data: <json>\n\n`` frames. We
+                # yield them as bytes so ``EventSourceResponse`` passes them
+                # through unchanged (its ``ensure_bytes`` short-circuits for
+                # bytes payloads), preserving the exact double-newline wire
+                # format rather than re-applying a separator.
+                yield frame.encode()
         finally:
             if not task.done():
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
 
-    # ``sep="\n"`` honours the ``data: <json>\n\n`` wire contract exactly.
+    # ``sep="\n"`` is kept for compatibility; because the generator yields
+    # pre-formed byte frames, EventSourceResponse passes them through unchanged.
     return EventSourceResponse(event_gen(), sep="\n")
