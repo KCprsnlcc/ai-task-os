@@ -63,7 +63,7 @@ fallback at runtime. (Unit tests use `MockLLMClient` + `InMemoryTaskService`.)
 ## Workspace layout
 
 ```
-ai-task-os/
+tusk/
 ├── apps/
 │   ├── api/      # Hono backend (REST + OpenRouter streaming proxy + auth)
 │   └── web/      # React 19 frontend (ChatGPT-style shell + task views)

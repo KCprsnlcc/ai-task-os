@@ -43,7 +43,7 @@ structured result via SSE.
 ## Monorepo layout
 
 ```
-ai-task-os/
+tusk/
 ├── apps/
 │   └── web/                 # React 19 frontend
 │       └── src/
