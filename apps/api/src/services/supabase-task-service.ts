@@ -85,7 +85,10 @@ export class SupabaseTaskService implements TaskService {
       .eq('user_id', userId)
       .maybeSingle();
     if (!data) return null;
-    return rowToTask(data as TaskRow);
+    const task = rowToTask(data as TaskRow);
+    const labelMap = await this.hydrateLabels(userId, [task.id]);
+    task.labels = labelMap.get(task.id) ?? [];
+    return task;
   }
 
   async getTasks(userId: string, query?: TaskQuery): Promise<Task[]> {
@@ -103,6 +106,11 @@ export class SupabaseTaskService implements TaskService {
     const { data, error } = await q;
     if (error) throw new Error(error.message);
     const tasks = (data as TaskRow[]).map(rowToTask);
+    // Hydrate labels via a batched query (not N+1).
+    if (tasks.length > 0) {
+      const labelMap = await this.hydrateLabels(userId, tasks.map((t) => t.id));
+      for (const t of tasks) t.labels = labelMap.get(t.id) ?? [];
+    }
     // Label filtering happens post-load (labels are in a join table).
     if (query?.labels?.length) {
       return tasks.filter((t) => query.labels!.every((l) => t.labels.includes(l)));
@@ -432,6 +440,42 @@ export class SupabaseTaskService implements TaskService {
   }
 
   // ─── Label join helpers ───────────────────────────────────────────────────
+
+  /**
+   * Batch-load label names for a set of task IDs. Returns a Map from taskId to
+   * an array of label names. Uses two queries (task_labels + labels) rather than
+   * N+1 per task.
+   */
+  private async hydrateLabels(userId: string, taskIds: string[]): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    if (taskIds.length === 0) return result;
+    // 1. Fetch all join rows for these tasks.
+    const { data: joins, error: jErr } = await this.admin
+      .from('task_labels')
+      .select('task_id, label_id')
+      .in('task_id', taskIds);
+    if (jErr || !joins || joins.length === 0) return result;
+    // 2. Fetch label names for the referenced label IDs.
+    const labelIds = [...new Set((joins as { label_id: string }[]).map((j) => j.label_id))];
+    const { data: labels, error: lErr } = await this.admin
+      .from('labels')
+      .select('id, name')
+      .eq('user_id', userId)
+      .in('id', labelIds);
+    if (lErr || !labels) return result;
+    const labelNameMap = new Map<string, string>(
+      (labels as { id: string; name: string }[]).map((l) => [l.id, l.name]),
+    );
+    // 3. Assemble per-task label name arrays.
+    for (const j of joins as { task_id: string; label_id: string }[]) {
+      const name = labelNameMap.get(j.label_id);
+      if (!name) continue;
+      const arr = result.get(j.task_id) ?? [];
+      arr.push(name);
+      result.set(j.task_id, arr);
+    }
+    return result;
+  }
 
   private async syncLabels(userId: string, taskId: string, labels: string[]): Promise<void> {
     // Resolve label names to ids (creating missing labels), then replace joins.

@@ -10,7 +10,7 @@ import { runAgentStream } from '@/lib/agent-client';
 import { useAgentStore } from '@/store/agent-store';
 import { useExecutionStore } from '@/store/execution-store';
 import { useConversationStore } from '@/store/conversation-store';
-import { taskKeys } from './use-tasks';
+import { taskKeys, conversationKeys } from './use-tasks';
 import { toast } from '@/store/notification-store';
 import { uid } from '@/lib/utils';
 
@@ -55,6 +55,8 @@ export function useAgent() {
           },
         });
         agent.finalizeAssistant(assistantId, result.assistantText || useAgentStore.getState().streamingText);
+        // Invalidate message cache so reloaded conversations show fresh history.
+        qc.invalidateQueries({ queryKey: conversationKeys.messages(activeConversationId) });
         if (mutated) {
           qc.invalidateQueries({ queryKey: taskKeys.all });
         }
