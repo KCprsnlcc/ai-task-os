@@ -6,6 +6,14 @@
 - pnpm 11.x (enabled via corepack or `npm i -g pnpm`)
 - Windows / macOS / Linux supported
 
+## Python agent service (`apps/agent`)
+
+- Python >= 3.11, `uv` for env/dep management.
+- `cd apps/agent && uv sync --extra dev` to install.
+- `make agent-dev` — uvicorn dev server (port 8000).
+- `make agent-test` — pytest.
+- `make agent-lint` / `make agent-typecheck` — ruff + mypy --strict.
+
 ## Common commands (run from repo root)
 
 ```bash
