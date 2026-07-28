@@ -26,6 +26,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useConversations, useCreateConversation, useDeleteConversation, useUpdateConversation } from '@/hooks/use-tasks';
 import { useConversationStore } from '@/store/conversation-store';
 import { useSettingsStore } from '@/store/settings-store';
+import { toast } from '@/store/notification-store';
 import { cn, formatDate } from '@/lib/utils';
 import { Button, Input, ScrollArea } from '@/components/ui';
 import { supabase } from '@/lib/supabase-client';
@@ -60,9 +61,13 @@ export function Sidebar() {
   const recent = (conversations ?? []).filter((c) => !c.pinned).slice(0, 20);
 
   const newChat = async () => {
-    const conv = await createConv.mutateAsync(undefined);
-    setActiveConversation(conv.id);
-    navigate(`/chat/${conv.id}`);
+    try {
+      const conv = await createConv.mutateAsync(undefined);
+      setActiveConversation(conv.id);
+      navigate(`/chat/${conv.id}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to create conversation');
+    }
   };
 
   if (collapsed) {
@@ -71,7 +76,7 @@ export function Sidebar() {
         <Button variant="ghost" size="icon" onClick={toggle} aria-label="Expand sidebar">
           <PanelLeftOpen className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={newChat} aria-label="New chat">
+        <Button variant="ghost" size="icon" onClick={newChat} aria-label="New chat" disabled={createConv.isPending}>
           <Plus className="h-4 w-4" />
         </Button>
         {NAV.map((n) => (
@@ -108,7 +113,7 @@ export function Sidebar() {
       </div>
 
       <div className="px-3 pb-2">
-        <Button onClick={newChat} className="w-full justify-start gap-2" variant="outline">
+        <Button onClick={newChat} className="w-full justify-start gap-2" variant="outline" disabled={createConv.isPending}>
           <Plus className="h-4 w-4" /> New chat
         </Button>
       </div>

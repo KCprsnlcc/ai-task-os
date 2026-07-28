@@ -5,12 +5,12 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
-import { HttpTaskService } from '@/lib/api';
+import { SupabaseTaskService } from '@/lib/supabase-task-service';
 import type { ActivityLog, ExecutionLog, ToolCall } from '@tusk/shared';
 
-const service = new HttpTaskService();
-// The API extracts the real userId from the JWT; this placeholder satisfies
-// the service method signatures but is never used server-side.
+const service = new SupabaseTaskService();
+// RLS scopes all queries to the authenticated user; this placeholder satisfies
+// the service method signatures but is never used for scoping.
 const USER_ID_PLACEHOLDER = 'auth-user';
 
 export const observabilityKeys = {

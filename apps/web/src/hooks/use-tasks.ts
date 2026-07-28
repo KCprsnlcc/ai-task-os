@@ -1,14 +1,14 @@
 /** Task data hooks (TanStack Query). Server cache + mutations with optimistic UI. */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, HttpTaskService } from '@/lib/api';
+import { SupabaseTaskService } from '@/lib/supabase-task-service';
 import type { Task, TaskCreateInput, TaskUpdateInput, TaskQuery, Priority, Notification } from '@tusk/shared';
 import { useConversationStore } from '@/store/conversation-store';
 import { toast } from '@/store/notification-store';
 
-const service = new HttpTaskService();
-// The API extracts the real userId from the JWT; this placeholder satisfies
-// the TaskService interface but is never used server-side.
+const service = new SupabaseTaskService();
+// RLS scopes all queries to the authenticated user; this placeholder satisfies
+// the TaskService interface but is never used for scoping.
 const USER_ID_PLACEHOLDER = 'auth-user';
 
 function viewToQuery(view: string, search: string, priority: Priority | 'all', sortField: string, sortDirection: string): TaskQuery {
@@ -239,7 +239,7 @@ export function usePreferences() {
 export function useUpdatePreferences() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Parameters<HttpTaskService['updatePreferences']>[1]) =>
+    mutationFn: (patch: Parameters<SupabaseTaskService['updatePreferences']>[1]) =>
       service.updatePreferences(USER_ID_PLACEHOLDER, patch),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['preferences'] }),
   });
@@ -327,5 +327,5 @@ export function useDeleteNotification() {
   });
 }
 
-// Re-export api for convenience.
-export { api };
+// Re-export api for convenience (agent SSE client).
+export { api } from '@/lib/api';
