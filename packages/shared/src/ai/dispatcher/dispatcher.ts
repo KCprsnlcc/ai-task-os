@@ -79,7 +79,7 @@ export class Dispatcher {
 
   async dispatch(req: DispatchRequest): Promise<DispatchResult> {
     const correlationId = `corr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const maxTurns = this.deps.maxTurns ?? 4;
+    const maxTurns = this.deps.maxTurns ?? 10;
     const stream = this.deps.registry.toLLMTools();
     const tools = stream;
 

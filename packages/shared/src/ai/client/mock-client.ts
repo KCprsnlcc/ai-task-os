@@ -58,7 +58,7 @@ export class MockLLMClient implements LLMClient {
     const createMatch = text.match(
       /create (?:a )?(?:task|todo)\b.*?(?:to |called |named |for )?(.+)/,
     );
-    if (createMatch && !text.includes('delete')) {
+    if (createMatch && !text.includes('delete') && !isRoadmapRequest(text)) {
       const title = (createMatch[1] ?? '')
         .replace(/^(to|for|called|named)\s+/i, '')
         .replace(/\.$/, '')
@@ -74,6 +74,22 @@ export class MockLLMClient implements LLMClient {
         }),
       });
       return calls;
+    }
+
+    // Roadmap / plan / breakdown / backlog → bulk_create with concrete tasks.
+    // The mock generates a representative set of tasks derived from keywords in
+    // the prompt. The real LLM decomposes the request itself; this just keeps
+    // dev/test parity for the "agent actually creates tasks" flow.
+    if (isRoadmapRequest(text)) {
+      const tasks = generateRoadmapTasks(text);
+      if (tasks.length > 0) {
+        calls.push({
+          id: id(),
+          name: 'bulk_create',
+          arguments: JSON.stringify({ tasks }),
+        });
+        return calls;
+      }
     }
 
     // Delete every completed task
@@ -204,4 +220,117 @@ function nextWeek(): string {
   const now = new Date();
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
   return d.toISOString().slice(0, 10);
+}
+
+// ─── Roadmap helpers ─────────────────────────────────────────────────────────
+
+/**
+ * Detect whether the user is asking for a roadmap, plan, breakdown, or backlog
+ * of tasks (as opposed to a single task or a non-task request). This keeps the
+ * mock aligned with PromptBuilder rule 9.
+ */
+function isRoadmapRequest(text: string): boolean {
+  return /\b(roadmap|plan|breakdown|backlog|epics?|milestones?|phases?|development tasks|work items|project plan|sprint plan)\b/i.test(text);
+}
+
+/**
+ * Generate a representative set of tasks from a roadmap/planning prompt. The
+ * mock scans for technology and domain keywords and produces concrete,
+ * actionable task titles with priorities and labels. The real LLM does this
+ * decomposition itself; this is just for dev/test parity.
+ */
+function generateRoadmapTasks(text: string): Array<{
+  title: string;
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  labels: string[];
+  description?: string;
+}> {
+  const tasks: Array<{
+    title: string;
+    priority: 'low' | 'medium' | 'high' | 'urgent';
+    labels: string[];
+    description?: string;
+  }> = [];
+
+  // Always start with project initialization tasks.
+  tasks.push(
+    { title: 'Initialize project repository and monorepo structure', priority: 'high', labels: ['setup'] },
+    { title: 'Configure TypeScript, ESLint, and Prettier', priority: 'high', labels: ['setup'] },
+    { title: 'Set up environment configuration and .env files', priority: 'medium', labels: ['setup'] },
+  );
+
+  // Detect technology keywords and generate matching tasks.
+  if (/astro/i.test(text)) {
+    tasks.push({ title: 'Set up Astro project with SSR and partial hydration', priority: 'high', labels: ['frontend'] });
+  }
+  if (/react/i.test(text)) {
+    tasks.push({ title: 'Configure React with Vite and TypeScript', priority: 'high', labels: ['frontend'] });
+  }
+  if (/tailwind/i.test(text)) {
+    tasks.push({ title: 'Integrate Tailwind CSS and design system', priority: 'medium', labels: ['frontend'] });
+  }
+  if (/shadcn|radix/i.test(text)) {
+    tasks.push({ title: 'Install shadcn/ui and Radix UI component library', priority: 'medium', labels: ['frontend'] });
+  }
+  if (/supabase/i.test(text)) {
+    tasks.push(
+      { title: 'Set up Supabase project and database', priority: 'urgent', labels: ['database'] },
+      { title: 'Design database schema with migrations', priority: 'urgent', labels: ['database'] },
+      { title: 'Configure Row Level Security policies', priority: 'high', labels: ['database', 'security'] },
+      { title: 'Set up Supabase authentication (email, OAuth)', priority: 'high', labels: ['auth'] },
+    );
+  }
+  if (/sanity/i.test(text)) {
+    tasks.push({ title: 'Set up Sanity CMS with schemas for marketing pages', priority: 'medium', labels: ['cms'] });
+  }
+  if (/auth/i.test(text)) {
+    tasks.push(
+      { title: 'Implement authentication flows (login, signup, password reset)', priority: 'high', labels: ['auth'] },
+      { title: 'Add role-based access control (RBAC)', priority: 'high', labels: ['auth', 'security'] },
+    );
+  }
+  if (/dashboard/i.test(text)) {
+    tasks.push({ title: 'Build dashboard with KPIs and analytics widgets', priority: 'high', labels: ['frontend'] });
+  }
+  if (/task.*manag|project.*manag/i.test(text)) {
+    tasks.push(
+      { title: 'Implement task management module (CRUD, Kanban, list views)', priority: 'high', labels: ['features'] },
+      { title: 'Build project management with milestones and budgets', priority: 'medium', labels: ['features'] },
+    );
+  }
+  if (/crm/i.test(text)) {
+    tasks.push({ title: 'Build CRM module (leads, pipelines, contacts)', priority: 'medium', labels: ['features'] });
+  }
+  if (/finance|invoic/i.test(text)) {
+    tasks.push({ title: 'Implement finance module (income, expenses, invoices)', priority: 'medium', labels: ['features'] });
+  }
+  if (/notif/i.test(text)) {
+    tasks.push({ title: 'Set up realtime notifications system', priority: 'medium', labels: ['features'] });
+  }
+  if (/test/i.test(text)) {
+    tasks.push({ title: 'Configure Vitest and Playwright test suites', priority: 'medium', labels: ['testing'] });
+  }
+  if (/ci\/cd|cicd|pipeline/i.test(text)) {
+    tasks.push({ title: 'Set up CI/CD pipeline with GitHub Actions', priority: 'medium', labels: ['devops'] });
+  }
+  if (/deploy/i.test(text)) {
+    tasks.push({ title: 'Configure deployment to Vercel', priority: 'medium', labels: ['devops'] });
+  }
+  if (/seo/i.test(text)) {
+    tasks.push({ title: 'Implement SEO best practices (metadata, sitemap, structured data)', priority: 'low', labels: ['seo'] });
+  }
+  if (/security/i.test(text)) {
+    tasks.push({ title: 'Security hardening (CSP, CSRF, rate limiting, audit logs)', priority: 'high', labels: ['security'] });
+  }
+  if (/doc/i.test(text)) {
+    tasks.push({ title: 'Write developer and API documentation', priority: 'low', labels: ['docs'] });
+  }
+
+  // Always end with deployment and monitoring.
+  tasks.push(
+    { title: 'Set up monitoring, logging, and error tracking', priority: 'medium', labels: ['devops'] },
+    { title: 'Final QA pass and production deployment', priority: 'urgent', labels: ['devops'] },
+  );
+
+  return tasks;
 }

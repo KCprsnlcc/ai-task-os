@@ -19,6 +19,7 @@ import {
   duplicateTaskTool,
 } from './lifecycle';
 import {
+  bulkCreateTool,
   bulkCompleteTool,
   bulkDeleteTool,
   bulkArchiveTool,
@@ -57,6 +58,7 @@ export const allTools: Tool[] = [
   archiveTaskTool,
   restoreTaskTool,
   duplicateTaskTool,
+  bulkCreateTool,
   bulkCompleteTool,
   bulkDeleteTool,
   bulkArchiveTool,

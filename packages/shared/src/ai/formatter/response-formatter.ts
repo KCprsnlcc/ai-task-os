@@ -91,6 +91,8 @@ export class ResponseFormatter {
         return `Restored task.`;
       case 'duplicate_task':
         return `Duplicated task.`;
+      case 'bulk_create':
+        return `Created ${(res?.created as number) ?? 0} task(s).`;
       case 'bulk_complete':
         return `Marked ${(res?.updated as number) ?? 0} task(s) complete.`;
       case 'bulk_delete':

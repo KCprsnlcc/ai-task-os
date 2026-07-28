@@ -80,4 +80,23 @@ describe('Agent end-to-end (MockLLMClient + InMemoryTaskService)', () => {
     expect(/unable to assist/i.test(res.assistantText)).toBe(false);
     expect(/tasks/i.test(res.assistantText)).toBe(true);
   });
+
+  it('creates tasks from a roadmap/planning request via bulk_create', async () => {
+    const { service, agent, userId, conv } = await setup();
+    const res = await agent.run(
+      userId,
+      conv.id,
+      'Create a development roadmap for a SaaS app using Astro, React, Supabase, and Sanity CMS. Break it into phases and tasks.',
+      service,
+    );
+    // The agent should have called bulk_create (not just chatted).
+    expect(res.executionResults.length).toBeGreaterThan(0);
+    expect(res.executionResults[0]?.toolName).toBe('bulk_create');
+    expect(res.executionResults[0]?.ok).toBe(true);
+    // Tasks should actually exist in the task service.
+    const tasks = await service.getTasks(userId);
+    expect(tasks.length).toBeGreaterThan(5);
+    // The confirmation should mention how many were created.
+    expect(/created/i.test(res.assistantText)).toBe(true);
+  });
 });

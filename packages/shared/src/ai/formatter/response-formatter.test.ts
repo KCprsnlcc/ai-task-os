@@ -80,6 +80,11 @@ describe('ResponseFormatter', () => {
       const out = formatter.format('', []);
       expect(out).toBe('Done.');
     });
+
+    it('synthesises a bulk_create confirmation with the task count', () => {
+      const out = formatter.format('', [okResult('bulk_create', { created: 15, tasks: [] })]);
+      expect(out).toContain('Created 15 task(s)');
+    });
   });
 
   describe('failures', () => {
