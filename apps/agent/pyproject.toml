@@ -8,6 +8,7 @@ dependencies = [
     "uvicorn[standard]>=0.32",
     "langchain>=0.3",
     "langgraph>=0.2",
+    "langchain-openai>=0.3",
     "pydantic>=2.7",
     "pydantic-settings>=2.5",
     "supabase>=2.7",
