@@ -27,11 +27,22 @@ const OPENROUTER_API_KEY = Deno.env.get('OPENROUTER_API_KEY')!;
 const OPENROUTER_MODEL = Deno.env.get('OPENROUTER_MODEL') ?? 'openai/gpt-4o-mini';
 const OPENROUTER_BASE_URL = Deno.env.get('OPENROUTER_BASE_URL') ?? 'https://openrouter.ai/api/v1';
 
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 Deno.serve(async (req: Request) => {
+  // Handle CORS preflight.
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...corsHeaders },
     });
   }
 
@@ -41,7 +52,7 @@ Deno.serve(async (req: Request) => {
   if (!token) {
     return new Response(JSON.stringify({ error: 'Missing Authorization header' }), {
       status: 401,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...corsHeaders },
     });
   }
 
@@ -53,7 +64,7 @@ Deno.serve(async (req: Request) => {
   if (authError || !userData.user) {
     return new Response(JSON.stringify({ error: 'Invalid or expired token' }), {
       status: 401,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...corsHeaders },
     });
   }
   const userId = userData.user.id;
@@ -65,7 +76,7 @@ Deno.serve(async (req: Request) => {
   if (!conversationId || !message) {
     return new Response(
       JSON.stringify({ error: 'conversationId and message are required' }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } },
+      { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } },
     );
   }
 
@@ -119,6 +130,7 @@ Deno.serve(async (req: Request) => {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
+      ...corsHeaders,
     },
   });
 });
