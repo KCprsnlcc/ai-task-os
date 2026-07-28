@@ -81,6 +81,12 @@ export interface TaskService {
   // Categories & labels
   listCategories(userId: string): Promise<Category[]>;
   listLabels(userId: string): Promise<Label[]>;
+  createCategory(userId: string, input: { name: string; color?: string }): Promise<Category>;
+  updateCategory(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Category>;
+  deleteCategory(userId: string, id: string): Promise<void>;
+  createLabel(userId: string, input: { name: string; color?: string }): Promise<Label>;
+  updateLabel(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Label>;
+  deleteLabel(userId: string, id: string): Promise<void>;
 
   // Analytics
   getAnalytics(userId: string): Promise<Analytics>;

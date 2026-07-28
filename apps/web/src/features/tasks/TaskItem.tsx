@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { MoreHorizontal, Archive, Trash2, Copy, RotateCcw, Calendar } from 'lucide-react';
 import { Checkbox, Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, Badge } from '@/components/ui';
 import { PriorityBadge } from './PriorityBadge';
-import { useLifecycle, useDeleteTask } from '@/hooks/use-tasks';
+import { useLifecycle, useDeleteTask, useCategories } from '@/hooks/use-tasks';
 import { useConversationStore } from '@/store/conversation-store';
 import { cn, dueLabel, isOverdue } from '@/lib/utils';
 import type { Task } from '@ai-task-os/shared';
@@ -12,6 +12,7 @@ import type { Task } from '@ai-task-os/shared';
 export function TaskItem({ task }: { task: Task }) {
   const lifecycle = useLifecycle();
   const del = useDeleteTask();
+  const { data: categories = [] } = useCategories();
   const toggleSelected = useConversationStore((s) => s.toggleSelected);
   const selected = useConversationStore((s) => s.selectedTaskIds.includes(task.id));
   const setInspected = useConversationStore((s) => s.setInspectedTask);
@@ -19,6 +20,7 @@ export function TaskItem({ task }: { task: Task }) {
 
   const completed = task.status === 'completed';
   const overdue = !completed && task.status === 'active' && isOverdue(task.dueDate);
+  const category = task.categoryId ? categories.find((c) => c.id === task.categoryId) : undefined;
 
   return (
     <motion.div
@@ -59,6 +61,14 @@ export function TaskItem({ task }: { task: Task }) {
           <p className={cn('truncate text-sm', completed && 'line-through')}>{task.title}</p>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
             <PriorityBadge priority={task.priority} />
+            {category && (
+              <Badge variant="outline" className="gap-1 text-[10px]">
+                {category.color && (
+                  <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: category.color }} />
+                )}
+                {category.name}
+              </Badge>
+            )}
             {task.dueDate && (
               <Badge variant="outline" className={cn('gap-1', overdue && 'border-destructive/40 text-destructive')}>
                 <Calendar className="h-3 w-3" />

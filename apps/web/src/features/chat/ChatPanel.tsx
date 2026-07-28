@@ -4,16 +4,17 @@
  * conversation is selected.
  */
 
-import { useEffect, useRef } from 'react';
-import { Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Sparkles, Pin } from 'lucide-react';
 import { useAgentStore } from '@/store/agent-store';
-import { useMessages } from '@/hooks/use-tasks';
+import { useMessages, useConversations, useUpdateConversation } from '@/hooks/use-tasks';
 import { useConversationStore } from '@/store/conversation-store';
 import { MessageItem } from './MessageItem';
 import { Composer } from './Composer';
-import { Button } from '@/components/ui';
+import { Button, Input } from '@/components/ui';
 import { useNavigate } from 'react-router-dom';
 import { useCreateConversation } from '@/hooks/use-tasks';
+import { cn } from '@/lib/utils';
 
 export function ChatPanel() {
   const messages = useAgentStore((s) => s.messages);
@@ -23,9 +24,13 @@ export function ChatPanel() {
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const setActiveConversation = useConversationStore((s) => s.setActiveConversation);
   const { data: persisted } = useMessages(activeConversationId);
+  const { data: conversations } = useConversations();
+  const updateConv = useUpdateConversation();
   const createConv = useCreateConversation();
   const navigate = useNavigate();
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  const activeConversation = (conversations ?? []).find((c) => c.id === activeConversationId);
 
   // When the active conversation changes, load its persisted messages once.
   useEffect(() => {
@@ -78,6 +83,12 @@ export function ChatPanel() {
 
   return (
     <div className="flex flex-1 flex-col">
+      <ConversationHeader
+        title={activeConversation?.title ?? 'Conversation'}
+        pinned={activeConversation?.pinned ?? false}
+        onTogglePin={() => activeConversationId && updateConv.mutate({ id: activeConversationId, pinned: !activeConversation?.pinned })}
+        onRename={(title) => activeConversationId && updateConv.mutate({ id: activeConversationId, title })}
+      />
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl pb-4">
           {messages.length === 0 ? (
@@ -94,6 +105,75 @@ export function ChatPanel() {
         </div>
       </div>
       <Composer />
+    </div>
+  );
+}
+
+function ConversationHeader({
+  title,
+  pinned,
+  onTogglePin,
+  onRename,
+}: {
+  title: string;
+  pinned: boolean;
+  onTogglePin: () => void;
+  onRename: (title: string) => void;
+}) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(title);
+
+  const startEdit = () => {
+    setEditValue(title);
+    setIsEditing(true);
+  };
+
+  const commit = () => {
+    const next = editValue.trim();
+    if (next && next !== title) onRename(next);
+    setIsEditing(false);
+  };
+
+  const cancel = () => {
+    setEditValue(title);
+    setIsEditing(false);
+  };
+
+  return (
+    <div className="flex items-center gap-2 border-b px-4 py-2">
+      <div className="min-w-0 flex-1">
+        {isEditing ? (
+          <Input
+            value={editValue}
+            onChange={(e) => setEditValue(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commit();
+              else if (e.key === 'Escape') cancel();
+            }}
+            className="h-7 text-sm"
+            autoFocus
+          />
+        ) : (
+          <h2
+            className="cursor-pointer truncate text-sm font-medium"
+            onDoubleClick={startEdit}
+            title="Double-click to rename"
+          >
+            {title}
+          </h2>
+        )}
+      </div>
+      <button
+        onClick={onTogglePin}
+        className={cn(
+          'text-muted-foreground transition-colors hover:text-foreground',
+          pinned && 'text-primary',
+        )}
+        aria-label={pinned ? 'Unpin conversation' : 'Pin conversation'}
+      >
+        <Pin className={cn('h-4 w-4', pinned && 'fill-current')} />
+      </button>
     </div>
   );
 }

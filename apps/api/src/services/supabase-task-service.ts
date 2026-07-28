@@ -254,6 +254,66 @@ export class SupabaseTaskService implements TaskService {
     return (data as unknown[]).map((r) => rowToLabel(r as Record<string, unknown>));
   }
 
+  async createCategory(userId: string, input: { name: string; color?: string }): Promise<Category> {
+    const { data, error } = await this.admin
+      .from('categories')
+      .insert({ user_id: userId, name: input.name, color: input.color ?? null })
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'createCategory failed');
+    return rowToCategory(data as Record<string, unknown>);
+  }
+
+  async updateCategory(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Category> {
+    const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (patch.name !== undefined) update.name = patch.name;
+    if (patch.color !== undefined) update.color = patch.color;
+    const { data, error } = await this.admin
+      .from('categories')
+      .update(update)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'updateCategory failed');
+    return rowToCategory(data as Record<string, unknown>);
+  }
+
+  async deleteCategory(userId: string, id: string): Promise<void> {
+    const { error } = await this.admin.from('categories').delete().eq('id', id).eq('user_id', userId);
+    if (error) throw new Error(error.message);
+  }
+
+  async createLabel(userId: string, input: { name: string; color?: string }): Promise<Label> {
+    const { data, error } = await this.admin
+      .from('labels')
+      .insert({ user_id: userId, name: input.name, color: input.color ?? null })
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'createLabel failed');
+    return rowToLabel(data as Record<string, unknown>);
+  }
+
+  async updateLabel(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Label> {
+    const update: Record<string, unknown> = {};
+    if (patch.name !== undefined) update.name = patch.name;
+    if (patch.color !== undefined) update.color = patch.color;
+    const { data, error } = await this.admin
+      .from('labels')
+      .update(update)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'updateLabel failed');
+    return rowToLabel(data as Record<string, unknown>);
+  }
+
+  async deleteLabel(userId: string, id: string): Promise<void> {
+    const { error } = await this.admin.from('labels').delete().eq('id', id).eq('user_id', userId);
+    if (error) throw new Error(error.message);
+  }
+
   // ─── Analytics ────────────────────────────────────────────────────────────
 
   async getAnalytics(userId: string): Promise<Analytics> {

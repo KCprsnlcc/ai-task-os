@@ -114,6 +114,24 @@ export class HttpTaskService implements TaskService {
   async listLabels(userId: string): Promise<Label[]> {
     return (await api.get<{ labels: Label[] }>('/meta/labels')).labels;
   }
+  async createCategory(userId: string, input: { name: string; color?: string }): Promise<Category> {
+    return (await api.post<{ category: Category }>('/meta/categories', input)).category;
+  }
+  async updateCategory(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Category> {
+    return (await api.patch<{ category: Category }>(`/meta/categories/${id}`, patch)).category;
+  }
+  async deleteCategory(userId: string, id: string): Promise<void> {
+    await api.delete(`/meta/categories/${id}`);
+  }
+  async createLabel(userId: string, input: { name: string; color?: string }): Promise<Label> {
+    return (await api.post<{ label: Label }>('/meta/labels', input)).label;
+  }
+  async updateLabel(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Label> {
+    return (await api.patch<{ label: Label }>(`/meta/labels/${id}`, patch)).label;
+  }
+  async deleteLabel(userId: string, id: string): Promise<void> {
+    await api.delete(`/meta/labels/${id}`);
+  }
   async getAnalytics(userId: string): Promise<Analytics> {
     return (await api.get<{ analytics: Analytics }>('/analytics')).analytics;
   }

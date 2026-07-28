@@ -3,6 +3,7 @@
  * Collapsible. ChatGPT-inspired minimal aesthetic.
  */
 
+import { useState } from 'react';
 import {
   Plus,
   MessageSquare,
@@ -21,11 +22,11 @@ import {
   LogOut,
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useConversations, useCreateConversation, useDeleteConversation } from '@/hooks/use-tasks';
+import { useConversations, useCreateConversation, useDeleteConversation, useUpdateConversation } from '@/hooks/use-tasks';
 import { useConversationStore } from '@/store/conversation-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { cn, formatDate } from '@/lib/utils';
-import { Button, ScrollArea } from '@/components/ui';
+import { Button, Input, ScrollArea } from '@/components/ui';
 import { supabase } from '@/lib/supabase-client';
 import type { ViewId } from '@ai-task-os/shared';
 
@@ -47,6 +48,7 @@ export function Sidebar() {
   const { data: conversations } = useConversations();
   const createConv = useCreateConversation();
   const deleteConv = useDeleteConversation();
+  const updateConv = useUpdateConversation();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -129,13 +131,17 @@ export function Sidebar() {
             {pinned.map((c) => (
               <ConversationRow
                 key={c.id}
+                id={c.id}
                 title={c.title}
+                pinned={c.pinned}
                 active={c.id === activeConversationId}
                 onClick={() => {
                   setActiveConversation(c.id);
                   navigate(`/chat/${c.id}`);
                 }}
                 onDelete={() => deleteConv.mutate(c.id)}
+                onTogglePin={() => updateConv.mutate({ id: c.id, pinned: !c.pinned })}
+                onRename={(title) => updateConv.mutate({ id: c.id, title })}
               />
             ))}
           </Section>
@@ -146,14 +152,18 @@ export function Sidebar() {
           {recent.map((c) => (
             <ConversationRow
               key={c.id}
+              id={c.id}
               title={c.title}
               subtitle={formatDate(c.updatedAt)}
+              pinned={c.pinned}
               active={c.id === activeConversationId}
               onClick={() => {
                 setActiveConversation(c.id);
                 navigate(`/chat/${c.id}`);
               }}
               onDelete={() => deleteConv.mutate(c.id)}
+              onTogglePin={() => updateConv.mutate({ id: c.id, pinned: !c.pinned })}
+              onRename={(title) => updateConv.mutate({ id: c.id, title })}
             />
           ))}
         </Section>
@@ -183,18 +193,46 @@ function Section({ label, icon: Icon, children }: { label: string; icon: typeof 
 }
 
 function ConversationRow({
+  id,
   title,
   subtitle,
+  pinned,
   active,
   onClick,
   onDelete,
+  onTogglePin,
+  onRename,
 }: {
+  id: string;
   title: string;
   subtitle?: string;
+  pinned: boolean;
   active: boolean;
   onClick: () => void;
   onDelete: () => void;
+  onTogglePin: () => void;
+  onRename: (title: string) => void;
 }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(title);
+
+  const startEdit = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditValue(title);
+    setIsEditing(true);
+  };
+
+  const commit = () => {
+    const next = editValue.trim();
+    if (next && next !== title) onRename(next);
+    setIsEditing(false);
+  };
+
+  const cancel = () => {
+    setEditValue(title);
+    setIsEditing(false);
+  };
+
   return (
     <div
       className={cn(
@@ -204,19 +242,52 @@ function ConversationRow({
       onClick={onClick}
     >
       <div className="min-w-0 flex-1">
-        <p className="truncate">{title}</p>
-        {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
+        {isEditing ? (
+          <Input
+            value={editValue}
+            onChange={(e) => setEditValue(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commit();
+              else if (e.key === 'Escape') cancel();
+            }}
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            className="h-6 px-1.5 py-0 text-xs"
+            autoFocus
+          />
+        ) : (
+          <p className="truncate" onDoubleClick={startEdit}>
+            {title}
+          </p>
+        )}
+        {subtitle && !isEditing && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
       </div>
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onDelete();
-        }}
-        className="ml-2 hidden text-muted-foreground hover:text-destructive group-hover:block"
-        aria-label="Delete conversation"
-      >
-        <Trash2 className="h-3.5 w-3.5" />
-      </button>
+      <div className="ml-2 flex items-center gap-1">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onTogglePin();
+          }}
+          className={cn(
+            'hidden text-muted-foreground hover:text-foreground group-hover:block',
+            pinned && 'block text-primary',
+          )}
+          aria-label={pinned ? 'Unpin conversation' : 'Pin conversation'}
+        >
+          <Pin className={cn('h-3.5 w-3.5', pinned && 'fill-current')} />
+        </button>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+          className="hidden text-muted-foreground hover:text-destructive group-hover:block"
+          aria-label="Delete conversation"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
     </div>
   );
 }

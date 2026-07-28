@@ -189,6 +189,50 @@ export function useLabels() {
 export function useCategories() {
   return useQuery({ queryKey: ['categories'], queryFn: () => service.listCategories(USER_ID_PLACEHOLDER) });
 }
+export function useCreateCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; color?: string }) => service.createCategory(USER_ID_PLACEHOLDER, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['categories'] }),
+  });
+}
+export function useUpdateCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...patch }: { id: string; name?: string; color?: string }) =>
+      service.updateCategory(USER_ID_PLACEHOLDER, id, patch),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['categories'] }),
+  });
+}
+export function useDeleteCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => service.deleteCategory(USER_ID_PLACEHOLDER, id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['categories'] }),
+  });
+}
+export function useCreateLabel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; color?: string }) => service.createLabel(USER_ID_PLACEHOLDER, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['labels'] }),
+  });
+}
+export function useUpdateLabel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...patch }: { id: string; name?: string; color?: string }) =>
+      service.updateLabel(USER_ID_PLACEHOLDER, id, patch),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['labels'] }),
+  });
+}
+export function useDeleteLabel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => service.deleteLabel(USER_ID_PLACEHOLDER, id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['labels'] }),
+  });
+}
 export function usePreferences() {
   return useQuery({ queryKey: ['preferences'], queryFn: () => service.getPreferences(USER_ID_PLACEHOLDER) });
 }
@@ -221,6 +265,14 @@ export function useDeleteConversation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => service.deleteConversation(USER_ID_PLACEHOLDER, id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: conversationKeys.all }),
+  });
+}
+export function useUpdateConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, title, pinned }: { id: string; title?: string; pinned?: boolean }) =>
+      service.updateConversation(USER_ID_PLACEHOLDER, id, { title, pinned }),
     onSuccess: () => qc.invalidateQueries({ queryKey: conversationKeys.all }),
   });
 }

@@ -33,3 +33,71 @@ meta.get('/categories', async (c) => {
   const categories = await getTaskService().listCategories(c.get('userId'));
   return c.json({ categories });
 });
+meta.post('/categories', async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const category = await getTaskService().createCategory(c.get('userId'), {
+      name: body.name,
+      color: body.color,
+    });
+    return c.json({ category });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+meta.patch('/categories/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const body = await c.req.json().catch(() => ({}));
+    const category = await getTaskService().updateCategory(c.get('userId'), id, {
+      name: body.name,
+      color: body.color,
+    });
+    return c.json({ category });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+meta.delete('/categories/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    await getTaskService().deleteCategory(c.get('userId'), id);
+    return c.json({ ok: true });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+meta.post('/labels', async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const label = await getTaskService().createLabel(c.get('userId'), {
+      name: body.name,
+      color: body.color,
+    });
+    return c.json({ label });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+meta.patch('/labels/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const body = await c.req.json().catch(() => ({}));
+    const label = await getTaskService().updateLabel(c.get('userId'), id, {
+      name: body.name,
+      color: body.color,
+    });
+    return c.json({ label });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+meta.delete('/labels/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    await getTaskService().deleteLabel(c.get('userId'), id);
+    return c.json({ ok: true });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});

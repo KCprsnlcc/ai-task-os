@@ -278,6 +278,71 @@ export class InMemoryTaskService implements TaskService {
     return [...this.store(userId).labels.values()].map((l) => ({ ...l }));
   }
 
+  async createCategory(userId: string, input: { name: string; color?: string }): Promise<Category> {
+    const s = this.store(userId);
+    const now = new Date().toISOString();
+    const category: Category = {
+      id: this.id(s, 'cat'),
+      userId,
+      name: input.name,
+      color: input.color,
+      createdAt: now,
+      updatedAt: now,
+    };
+    s.categories.set(category.id, category);
+    return { ...category };
+  }
+
+  async updateCategory(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Category> {
+    const s = this.store(userId);
+    const existing = s.categories.get(id);
+    if (!existing) throw new Error(`Category not found: ${id}`);
+    const updated: Category = {
+      ...existing,
+      ...(patch.name !== undefined ? { name: patch.name } : {}),
+      ...(patch.color !== undefined ? { color: patch.color } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    s.categories.set(id, updated);
+    return { ...updated };
+  }
+
+  async deleteCategory(userId: string, id: string): Promise<void> {
+    const s = this.store(userId);
+    if (!s.categories.delete(id)) throw new Error(`Category not found: ${id}`);
+  }
+
+  async createLabel(userId: string, input: { name: string; color?: string }): Promise<Label> {
+    const s = this.store(userId);
+    const label: Label = {
+      id: this.id(s, 'label'),
+      userId,
+      name: input.name,
+      color: input.color,
+      createdAt: new Date().toISOString(),
+    };
+    s.labels.set(label.id, label);
+    return { ...label };
+  }
+
+  async updateLabel(userId: string, id: string, patch: { name?: string; color?: string }): Promise<Label> {
+    const s = this.store(userId);
+    const existing = s.labels.get(id);
+    if (!existing) throw new Error(`Label not found: ${id}`);
+    const updated: Label = {
+      ...existing,
+      ...(patch.name !== undefined ? { name: patch.name } : {}),
+      ...(patch.color !== undefined ? { color: patch.color } : {}),
+    };
+    s.labels.set(id, updated);
+    return { ...updated };
+  }
+
+  async deleteLabel(userId: string, id: string): Promise<void> {
+    const s = this.store(userId);
+    if (!s.labels.delete(id)) throw new Error(`Label not found: ${id}`);
+  }
+
   // ─── Analytics ────────────────────────────────────────────────────────────
 
   async getAnalytics(userId: string): Promise<Analytics> {
