@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 224 14% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 14% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 14% 12%;
+    --primary: 171 77% 42%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 224 14% 12%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;
+    --accent: 220 14% 96%;
+    --accent-foreground: 224 14% 12%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 171 77% 42%;
+    --radius: 0.625rem;
+  }
+
+  .dark {
+    --background: 240 10% 8%;
+    --foreground: 220 14% 96%;
+    --card: 240 9% 11%;
+    --card-foreground: 220 14% 96%;
+    --popover: 240 9% 11%;
+    --popover-foreground: 220 14% 96%;
+    --primary: 171 72% 48%;
+    --primary-foreground: 240 10% 8%;
+    --secondary: 240 6% 16%;
+    --secondary-foreground: 220 14% 96%;
+    --muted: 240 6% 16%;
+    --muted-foreground: 220 9% 60%;
+    --accent: 240 6% 18%;
+    --accent-foreground: 220 14% 96%;
+    --destructive: 0 63% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 6% 20%;
+    --input: 240 6% 20%;
+    --ring: 171 72% 48%;
+  }
+
+  * {
+    @apply border-border;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    text-rendering: optimizeLegibility;
+  }
+  /* Custom scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+}

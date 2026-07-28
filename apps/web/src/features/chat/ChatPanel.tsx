@@ -1,0 +1,97 @@
+/**
+ * ChatPanel — the main chat workspace. Renders the message list with streaming
+ * typing animation and the composer. Loads persisted messages when a
+ * conversation is selected.
+ */
+
+import { useEffect, useRef } from 'react';
+import { Sparkles } from 'lucide-react';
+import { useAgentStore } from '@/store/agent-store';
+import { useMessages } from '@/hooks/use-tasks';
+import { useConversationStore } from '@/store/conversation-store';
+import { MessageItem } from './MessageItem';
+import { Composer } from './Composer';
+import { Button } from '@/components/ui';
+import { useNavigate } from 'react-router-dom';
+import { useCreateConversation } from '@/hooks/use-tasks';
+
+export function ChatPanel() {
+  const messages = useAgentStore((s) => s.messages);
+  const streamingText = useAgentStore((s) => s.streamingText);
+  const loadMessages = useAgentStore((s) => s.loadMessages);
+  const reset = useAgentStore((s) => s.reset);
+  const activeConversationId = useConversationStore((s) => s.activeConversationId);
+  const setActiveConversation = useConversationStore((s) => s.setActiveConversation);
+  const { data: persisted } = useMessages(activeConversationId);
+  const createConv = useCreateConversation();
+  const navigate = useNavigate();
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  // When the active conversation changes, load its persisted messages once.
+  useEffect(() => {
+    if (activeConversationId && persisted) {
+      reset();
+      loadMessages(
+        persisted
+          .filter((m) => m.role === 'user' || m.role === 'assistant')
+          .map((m) => ({
+            id: m.id,
+            role: m.role as 'user' | 'assistant',
+            content: m.content,
+            toolCalls: m.toolCalls.map((id, i) => ({ id: `${m.id}-tc-${i}`, toolName: 'tool', status: 'success' })),
+          })),
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeConversationId, persisted]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, streamingText]);
+
+  if (!activeConversationId) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+          <Sparkles className="h-7 w-7" />
+        </div>
+        <div>
+          <h1 className="text-xl font-semibold">AI Task OS</h1>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            Your AI operates your tasks autonomously. Start a conversation to create, organize, and manage your work.
+          </p>
+        </div>
+        <Button
+          onClick={async () => {
+            const conv = await createConv.mutateAsync(undefined);
+            setActiveConversation(conv.id);
+            navigate(`/chat/${conv.id}`);
+          }}
+        >
+          Start a new chat
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl pb-4">
+          {messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-24 text-center">
+              <h2 className="text-lg font-semibold">How can I help today?</h2>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                Try: "Create a task to finish my proposal tomorrow at 3 PM" or "Delete every completed task".
+              </p>
+            </div>
+          ) : (
+            messages.map((m) => <MessageItem key={m.id} message={m} streamingText={streamingText} />)
+          )}
+          <div ref={bottomRef} />
+        </div>
+      </div>
+      <Composer />
+    </div>
+  );
+}
