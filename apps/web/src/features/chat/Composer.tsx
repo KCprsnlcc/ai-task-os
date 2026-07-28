@@ -13,6 +13,7 @@ import { Button, Textarea } from '@/components/ui';
 import { useAgent } from '@/hooks/use-agent';
 import { toast } from '@/store/notification-store';
 import { cn } from '@/lib/utils';
+import { SUGGESTIONS, MAX_MESSAGE_LENGTH, MESSAGE_COUNTER_THRESHOLD } from './chat-constants';
 
 // Minimal Web Speech API typing — the standard lib does not ship these.
 // Kept loose (`any`) intentionally; do not expand into a separate .d.ts.
@@ -27,13 +28,6 @@ type SpeechRecognitionLike = {
   onerror: ((event: any) => void) | null;
   onend: ((event: any) => void) | null;
 };
-
-const SUGGESTIONS = [
-  'Create a task to finish my proposal tomorrow at 3 PM',
-  'Delete every completed task',
-  'Show only urgent work',
-  'Summarize what I should accomplish this week',
-];
 
 const TEXT_EXTENSIONS = new Set([
   'txt',
@@ -110,13 +104,27 @@ export function Composer() {
   const submit = async () => {
     if (busy) return;
     const text = value;
+    if (text.length > MAX_MESSAGE_LENGTH) {
+      toast.error('Message too long', `Keep it under ${MAX_MESSAGE_LENGTH} characters.`);
+      return;
+    }
     const files = attachments;
     const combined = await buildMessageWithAttachments(text, files);
+    if (combined.length > MAX_MESSAGE_LENGTH) {
+      toast.error(
+        'Message too long',
+        `Attachments push the message over ${MAX_MESSAGE_LENGTH} characters. Trim or remove some.`,
+      );
+      return;
+    }
     send(combined);
     setValue('');
     setAttachments([]);
     setInterim('');
   };
+
+  const overLimit = value.length > MAX_MESSAGE_LENGTH;
+  const showCounter = value.length > MESSAGE_COUNTER_THRESHOLD;
 
   const pickFiles = () => fileInputRef.current?.click();
 
@@ -260,12 +268,14 @@ export function Composer() {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                submit();
+                if (!overLimit) submit();
               }
             }}
             placeholder="Message the AI… it can create, complete, delete, and organize your tasks."
             rows={1}
-            className={cn('min-h-[40px] flex-1 resize-none border-0 bg-transparent px-1 shadow-none focus-visible:ring-0')}
+            className={cn(
+              'min-h-[40px] flex-1 resize-none border-0 bg-transparent px-1 shadow-none focus-visible:ring-0',
+            )}
           />
           <Button
             variant="ghost"
@@ -281,7 +291,13 @@ export function Composer() {
             )}
           </Button>
           {busy ? (
-            <Button variant="destructive" size="icon" className="h-8 w-8 shrink-0" onClick={stop} aria-label="Stop">
+            <Button
+              variant="destructive"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              onClick={stop}
+              aria-label="Stop"
+            >
               <Square className="h-4 w-4" />
             </Button>
           ) : (
@@ -289,7 +305,7 @@ export function Composer() {
               size="icon"
               className="h-8 w-8 shrink-0"
               onClick={submit}
-              disabled={!value.trim() && attachments.length === 0}
+              disabled={(!value.trim() && attachments.length === 0) || overLimit}
               aria-label="Send"
             >
               <Send className="h-4 w-4" />
@@ -297,14 +313,23 @@ export function Composer() {
           )}
         </div>
 
+        {showCounter && (
+          <div className="mt-1 flex justify-end text-[11px]">
+            <span
+              className={cn(overLimit ? 'font-medium text-destructive' : 'text-muted-foreground')}
+            >
+              {value.length} / {MAX_MESSAGE_LENGTH}
+            </span>
+          </div>
+        )}
+
         {isRecording && interim && (
-          <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
-            Listening: {interim}
-          </p>
+          <p className="mt-1.5 truncate text-[11px] text-muted-foreground">Listening: {interim}</p>
         )}
 
         <p className="mt-1.5 flex items-center justify-center gap-1 text-center text-[11px] text-muted-foreground">
-          <Sparkles className="h-3 w-3" /> The AI operates your tasks autonomously via tools. Press Enter to send.
+          <Sparkles className="h-3 w-3" /> The AI operates your tasks autonomously via tools. Press
+          Enter to send.
         </p>
       </div>
     </div>
