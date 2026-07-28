@@ -12,6 +12,8 @@ import { ExecutionIndicator } from '@/components/layout/ExecutionIndicator';
 import { Toaster } from '@/components/layout/Toaster';
 import { TaskInspector } from '@/features/tasks/TaskInspector';
 import { TaskView } from '@/features/tasks/TaskView';
+import { KanbanView } from '@/features/tasks/KanbanView';
+import { CalendarView } from '@/features/tasks/CalendarView';
 import { ChatPanel } from '@/features/chat/ChatPanel';
 import { AnalyticsView } from '@/features/analytics/AnalyticsView';
 import { SettingsView } from '@/features/settings/SettingsView';
@@ -45,6 +47,8 @@ function AuthenticatedApp() {
         <div className="flex min-w-0 flex-1 flex-col">
           <Routes>
             <Route path="/" element={<Navigate to="/tasks/today" replace />} />
+            <Route path="/tasks/kanban" element={<KanbanView />} />
+            <Route path="/tasks/calendar" element={<CalendarView />} />
             <Route path="/tasks/:view" element={<TaskRoute />} />
             <Route path="/chat" element={<ChatPanel />} />
             <Route path="/chat/:conversationId" element={<ChatRoute />} />

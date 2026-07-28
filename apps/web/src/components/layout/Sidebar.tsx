@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Archive,
   ListTodo,
+  KanbanSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Sparkles,
@@ -34,6 +35,8 @@ const NAV: Array<{ id: ViewId; label: string; icon: typeof ListTodo; path: strin
   { id: 'all', label: 'All Tasks', icon: LayoutDashboard, path: '/tasks/all' },
   { id: 'completed', label: 'Completed', icon: CheckCircle2, path: '/tasks/completed' },
   { id: 'archived', label: 'Archived', icon: Archive, path: '/tasks/archived' },
+  { id: 'kanban' as ViewId, label: 'Kanban', icon: KanbanSquare, path: '/tasks/kanban' },
+  { id: 'calendar' as ViewId, label: 'Calendar', icon: CalendarDays, path: '/tasks/calendar' },
 ];
 
 export function Sidebar() {

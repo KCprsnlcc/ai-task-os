@@ -49,10 +49,11 @@ pnpm --filter @ai-task-os/web test:e2e   # Playwright
 ## Environment
 
 - Copy `.env.example` to `.env` at root and into `apps/api` / `apps/web` as needed.
-- `OPENROUTER_API_KEY` is **optional** — the harness falls back to `MockLLMClient`.
+- `OPENROUTER_API_KEY` is **required** — there is no mock fallback at runtime.
+  `MockLLMClient` is used only by the Vitest unit tests.
 - `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` (api) and `VITE_SUPABASE_URL` /
-  `VITE_SUPABASE_ANON_KEY` (web) are required for real data; the web app also
-  ships an in-memory fallback store for offline development.
+  `VITE_SUPABASE_ANON_KEY` (web) are required. There is no in-memory fallback
+  at runtime; `InMemoryTaskService` is used only by the Vitest unit tests.
 
 ## Verification checklist before declaring done
 

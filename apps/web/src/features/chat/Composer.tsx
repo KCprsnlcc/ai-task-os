@@ -55,6 +55,7 @@ export function Composer() {
           <Textarea
             ref={ref}
             value={value}
+            data-composer
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {

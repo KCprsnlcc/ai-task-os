@@ -17,6 +17,7 @@ import {
   Settings,
   Moon,
   Sun,
+  KanbanSquare,
 } from 'lucide-react';
 import { useSettingsStore } from '@/store/settings-store';
 import { useThemeStore } from '@/store/theme-store';
@@ -71,6 +72,8 @@ export function CommandPalette() {
             <Row icon={LayoutDashboard} label="All Tasks" onSelect={() => go('/tasks/all')} />
             <Row icon={CheckCircle2} label="Completed" onSelect={() => go('/tasks/completed')} />
             <Row icon={Archive} label="Archived" onSelect={() => go('/tasks/archived')} />
+            <Row icon={KanbanSquare} label="Kanban" onSelect={() => go('/tasks/kanban')} />
+            <Row icon={CalendarDays} label="Calendar" onSelect={() => go('/tasks/calendar')} />
             <Row icon={BarChart3} label="Analytics" onSelect={() => go('/analytics')} />
             <Row icon={Settings} label="Settings" onSelect={() => go('/settings')} />
           </Command.Group>

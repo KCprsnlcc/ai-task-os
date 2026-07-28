@@ -63,6 +63,18 @@ export function useTask(id: string | null) {
   });
 }
 
+/**
+ * All tasks across every status (no status filter). Used by Kanban and
+ * Calendar views which need to show active + completed + archived together.
+ */
+export function useAllTasks() {
+  return useQuery({
+    queryKey: ['tasks', 'all-statuses'],
+    queryFn: async () =>
+      service.getTasks(USER_ID_PLACEHOLDER, { sortField: 'priority', sortDirection: 'desc' }),
+  });
+}
+
 export function useCreateTask() {
   const qc = useQueryClient();
   return useMutation({

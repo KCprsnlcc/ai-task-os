@@ -6,7 +6,7 @@ import { useConversationStore } from '@/store/conversation-store';
 import { useTasks } from '@/hooks/use-tasks';
 import { KanbanSquare, CalendarDays } from 'lucide-react';
 import { Button } from '@/components/ui';
-import { toast } from '@/store/notification-store';
+import { useNavigate } from 'react-router-dom';
 
 const TITLES: Record<string, { title: string; subtitle: string }> = {
   today: { title: 'Today', subtitle: 'Tasks due today' },
@@ -14,8 +14,8 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   all: { title: 'All Tasks', subtitle: 'Every active task' },
   completed: { title: 'Completed', subtitle: 'Recently completed tasks' },
   archived: { title: 'Archived', subtitle: 'Archived tasks' },
-  kanban: { title: 'Kanban', subtitle: 'Board view (coming soon)' },
-  calendar: { title: 'Calendar', subtitle: 'Calendar view (coming soon)' },
+  kanban: { title: 'Kanban', subtitle: 'Board view' },
+  calendar: { title: 'Calendar', subtitle: 'Calendar view' },
 };
 
 export function TaskView({ view }: { view: string }) {
@@ -24,6 +24,7 @@ export function TaskView({ view }: { view: string }) {
   const meta = TITLES[view] ?? TITLES.all ?? { title: 'Tasks', subtitle: '' };
   const { data: tasks } = useTasks();
   const count = tasks?.length ?? 0;
+  const navigate = useNavigate();
 
   return (
     <div className="flex flex-1 flex-col">
@@ -33,10 +34,10 @@ export function TaskView({ view }: { view: string }) {
           <p className="text-xs text-muted-foreground">{meta.subtitle} · {count} task(s)</p>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={() => toast.info('Kanban view', 'A documented extension point — see ARCHITECTURE.md.')}>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/tasks/kanban')}>
             <KanbanSquare className="mr-1.5 h-4 w-4" /> Kanban
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => toast.info('Calendar view', 'A documented extension point — see ARCHITECTURE.md.')}>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/tasks/calendar')}>
             <CalendarDays className="mr-1.5 h-4 w-4" /> Calendar
           </Button>
         </div>
