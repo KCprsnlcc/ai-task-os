@@ -10,6 +10,9 @@ build/
 .turbo/
 coverage/
 
+# Edge function bundle (generated)
+supabase/functions/agent-run/edge-bundle.js
+
 # Env
 .env
 .env.local
