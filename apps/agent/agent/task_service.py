@@ -56,10 +56,10 @@ class TaskService(Protocol):
     """
 
     # ─── Tasks ──────────────────────────────────────────────────────────────
-    async def create_task(self, userId: str, input: TaskCreateInput) -> Task: ...
+    async def create_task(self, userId: str, input: TaskCreateInput | dict[str, Any]) -> Task: ...
     async def get_task(self, userId: str, id: str) -> Task | None: ...
     async def get_tasks(self, userId: str, query: TaskQuery | None = None) -> list[Task]: ...
-    async def update_task(self, userId: str, input: TaskUpdateInput) -> Task: ...
+    async def update_task(self, userId: str, input: TaskUpdateInput | dict[str, Any]) -> Task: ...
     async def delete_task(self, userId: str, id: str) -> None: ...
     async def complete_task(self, userId: str, id: str) -> Task: ...
     async def uncomplete_task(self, userId: str, id: str) -> Task: ...
@@ -321,7 +321,9 @@ class SupabaseTaskService:
 
     # ─── Tasks ──────────────────────────────────────────────────────────────
 
-    async def create_task(self, userId: str, input: TaskCreateInput) -> Task:
+    async def create_task(self, userId: str, input: TaskCreateInput | dict[str, Any]) -> Task:
+        if isinstance(input, dict):
+            input = TaskCreateInput(**input)
         payload = {
             "user_id": userId,
             "title": input.title,
@@ -400,7 +402,9 @@ class SupabaseTaskService:
             tasks = [t for t in tasks if all(lab in t.labels for lab in wanted)]
         return tasks
 
-    async def update_task(self, userId: str, input: TaskUpdateInput) -> Task:
+    async def update_task(self, userId: str, input: TaskUpdateInput | dict[str, Any]) -> Task:
+        if isinstance(input, dict):
+            input = TaskUpdateInput(**input)
         update: dict[str, Any] = {"updated_at": _now_iso()}
         if input.title is not None:
             update["title"] = input.title
@@ -648,6 +652,10 @@ class SupabaseTaskService:
         return _to_label(cast(dict[str, Any], res.data))
 
     async def update_label(self, userId: str, id: str, patch: dict[str, Any]) -> Label:
+        # NOTE: The labels table has no updated_at column (unlike categories),
+        # so we intentionally do NOT set updated_at here. This matches the TS
+        # SupabaseTaskService.updateLabel and the in-memory stub, both of which
+        # omit updatedAt for labels (the Label domain model has no updatedAt).
         update: dict[str, Any] = {}
         if "name" in patch:
             update["name"] = patch["name"]
@@ -675,6 +683,9 @@ class SupabaseTaskService:
         tasks = await self.get_tasks(userId, TaskQuery(limit=1000))
         now = datetime.now(UTC)
         start_today = now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        # Python weekday() returns 0=Monday, matching the TS expression
+        # ((now.getDay() + 6) % 7) which converts JS getDay() (0=Sunday) to
+        # Monday=0. The % 7 is a no-op since weekday() is already 0-6.
         start_week = start_today - (((now.weekday()) % 7) * 86_400)
         start_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
 

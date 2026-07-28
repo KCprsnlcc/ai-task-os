@@ -368,6 +368,9 @@ class StubTaskService:
         tasks = list(s.tasks.values())
         now = datetime.now(UTC)
         start_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        # Python weekday() returns 0=Monday, matching the TS expression
+        # ((now.getDay() + 6) % 7) which converts JS getDay() (0=Sunday) to
+        # Monday=0. No conversion needed here — weekday() is already Monday=0.
         start_week = start_today - timedelta(days=now.weekday())
         start_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
@@ -618,7 +621,15 @@ def _compare_field(a: Task, b: Task, field: SortField) -> int:
         weights = {Priority.low: 1, Priority.medium: 2, Priority.high: 3, Priority.urgent: 4}
         return weights[a.priority] - weights[b.priority]
     if field == SortField.title:
-        return -1 if a.title < b.title else (1 if a.title > b.title else 0)
+        # Case-insensitive comparison to approximate JS localeCompare() default
+        # behaviour, which treats 'A' and 'a' as equal for primary ordering.
+        # Plain code-point comparison would sort uppercase before lowercase
+        # ('Zebra' < 'apple'), diverging from localeCompare.
+        a_title = a.title.lower()
+        b_title = b.title.lower()
+        if a_title == b_title:
+            return 0
+        return -1 if a_title < b_title else 1
     if field == SortField.createdAt:
         return -1 if a.createdAt < b.createdAt else (1 if a.createdAt > b.createdAt else 0)
     if field == SortField.updatedAt:
