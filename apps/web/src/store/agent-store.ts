@@ -12,6 +12,8 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  /** Chain-of-thought reasoning text shown in a collapsible "Thinking" section. */
+  thinking?: string;
   /** Tool-call cards rendered under an assistant message. */
   toolCalls?: Array<{ id: string; toolName: string; status: string; message?: string }>;
   streaming?: boolean;
@@ -31,6 +33,7 @@ interface AgentState {
   pushUser: (content: string) => void;
   beginAssistant: () => string; // returns assistant message id
   appendDelta: (delta: string) => void;
+  appendThinking: (delta: string) => void;
   setStreamingText: (text: string) => void;
   addToolCall: (assistantId: string, tc: { id: string; toolName: string; status: string; message?: string }) => void;
   updateToolCall: (assistantId: string, tcId: string, patch: Partial<{ status: string; message: string }>) => void;
@@ -57,6 +60,18 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   },
 
   appendDelta: (delta) => set((s) => ({ streamingText: s.streamingText + delta })),
+
+  appendThinking: (delta) =>
+    set((s) => {
+      const last = s.messages.at(-1);
+      if (!last || last.role !== 'assistant') return s;
+      const existing = last.thinking ?? '';
+      return {
+        messages: s.messages.map((m) =>
+          m.id === last.id ? { ...m, thinking: existing + delta } : m,
+        ),
+      };
+    }),
 
   setStreamingText: (text) => set({ streamingText: text }),
 
@@ -95,14 +110,22 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       case 'text':
         state.appendDelta(e.delta);
         break;
+      case 'thinking':
+        state.appendThinking(e.delta);
+        break;
       case 'paused':
         state.setStatus('executing');
         break;
       case 'tool': {
         const last = state.messages.at(-1);
         if (last && last.role === 'assistant') {
-          // Add or update by toolName+status sequence.
-          const existing = (last.toolCalls ?? []).find((tc) => tc.toolName === e.toolName && tc.status === 'validated');
+          // Update the most recent non-terminal card with the same tool name,
+          // or create a new card if none exists. This prevents duplicate cards
+          // from the validated → executing → success event sequence.
+          const terminal = new Set(['success', 'failed']);
+          const existing = [...(last.toolCalls ?? [])]
+            .reverse()
+            .find((tc) => tc.toolName === e.toolName && !terminal.has(tc.status));
           if (existing) {
             state.updateToolCall(last.id, existing.id, { status: e.status, message: e.message });
           } else {

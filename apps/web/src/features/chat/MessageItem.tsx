@@ -17,7 +17,8 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, User, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ToolCallCard, type ToolCallData } from './ToolCallCard';
+import { ToolExecutionScreen, type ToolCallData } from './ToolExecutionScreen';
+import { ChainOfThought } from './ChainOfThought';
 import { Markdown } from './Markdown';
 import { SUGGESTIONS, OUT_OF_SCOPE_TEXT, COLLAPSE_THRESHOLD } from './chat-constants';
 
@@ -25,6 +26,7 @@ export interface ChatMessageData {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  thinking?: string;
   toolCalls?: ToolCallData[];
   streaming?: boolean;
 }
@@ -62,17 +64,16 @@ export function MessageItem({
         <p className="mb-1 text-xs font-medium text-muted-foreground">
           {isUser ? 'You' : 'Assistant'}
         </p>
+        {!isUser && message.thinking && (
+          <ChainOfThought thinking={message.thinking} isStreaming={message.streaming && !content} />
+        )}
         {isOutOfWorkflow ? (
           <OutOfScopeCard />
         ) : (
           <MessageBody content={content} streaming={message.streaming} isUser={isUser} />
         )}
         {message.toolCalls && message.toolCalls.length > 0 && (
-          <div className="mt-2 space-y-1.5">
-            {message.toolCalls.map((tc) => (
-              <ToolCallCard key={tc.id} tc={tc} />
-            ))}
-          </div>
+          <ToolExecutionScreen toolCalls={message.toolCalls} />
         )}
       </div>
     </motion.div>

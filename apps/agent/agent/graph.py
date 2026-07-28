@@ -10,6 +10,7 @@ emitter) into the agent execution flow, expressed as a LangGraph
 
     START
       → init            (load history, persist user msg, seed memory, gen corr id)
+      → think           (chain-of-thought reasoning, emit thinking SSE event)
       → call_model      (build context, call LLM, stream text deltas, emit paused)
       → should_continue (conditional edge):
             no tool calls  → emit `done` → finalize
@@ -40,6 +41,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -109,6 +111,7 @@ class AgentState(TypedDict, total=False):
     seen_keys: list[str]  # cross-turn duplicate-detection keys
     tool_calls: list[dict[str, Any]]  # accumulated ToolCall records (for result)
     execution_results: list[dict[str, Any]]  # accumulated results (for formatter)
+    thinking: str  # accumulated chain-of-thought reasoning text
 
     # ─── telemetry ───────────────────────────────────────────────────────────
     prompt_tokens: int
@@ -233,11 +236,144 @@ async def _init_node(deps: GraphDeps, state: AgentState) -> dict[str, Any]:
         "seen_keys": [],
         "tool_calls": [],
         "execution_results": [],
+        "thinking": "",
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "model": _llm_model(deps.llm),
         "break_reason": "",
     }
+
+
+async def _think_node(deps: GraphDeps, state: AgentState) -> dict[str, Any]:
+    """Chain-of-thought reasoning step — runs before ``call_model`` each turn.
+
+    Produces a brief reasoning about the current state and what the agent
+    plans to do next, then emits it as a ``thinking`` SSE event. This gives
+    the user visibility into the agent's decision process.
+
+    For the MockLLM, reasoning is generated deterministically from the user
+    text and conversation state. For real LLMs, a lightweight reasoning prompt
+    is sent to the model asking it to think step-by-step before acting.
+
+    This node does NOT affect the agentic loop logic — it only enriches the
+    SSE stream with reasoning. The ``call_model`` node runs immediately after.
+    """
+    user_text = state.get("user_text", "")
+    turns = state.get("turns", 0)
+    had_tools = turns > 0
+    prev_thinking = state.get("thinking", "")
+
+    reasoning = _generate_reasoning(deps, user_text, had_tools, state)
+
+    if reasoning:
+        deps.emitter.emit_thinking(reasoning)
+
+    return {"thinking": prev_thinking + reasoning}
+
+
+def _generate_reasoning(deps: GraphDeps, user_text: str, had_tools: bool, state: AgentState) -> str:
+    """Produce chain-of-thought reasoning text.
+
+    For the MockLLM, this is deterministic canned reasoning matching the
+    intent. For real LLMs (ChatOpenAI), we ask the model for a brief
+    step-by-step reasoning before it acts.
+    """
+    llm = deps.llm
+    # Check if it's a MockLLM — use deterministic reasoning.
+    if getattr(llm, "_llm_type", "") == "mock" or not hasattr(llm, "astream"):
+        return _mock_reasoning(user_text, had_tools, state)
+
+    # Real LLM: ask for brief reasoning. This is a separate lightweight call
+    # that doesn't produce tool calls — just reasoning text.
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        try:
+            from langchain_core.messages import HumanMessage, SystemMessage
+
+            system = SystemMessage(
+                content=(
+                    "You are an AI task management assistant. Before acting, "
+                    "briefly reason about what the user wants and what you plan "
+                    "to do. Keep it to 2-3 sentences. Do not mention tools by name."
+                )
+            )
+            human = HumanMessage(content=user_text)
+            response = llm.invoke([system, human])
+            content = response.content if isinstance(response.content, str) else ""
+            return content.strip()
+        except Exception:
+            return ""
+
+
+def _mock_reasoning(user_text: str, had_tools: bool, state: AgentState) -> str:
+    """Deterministic reasoning for the MockLLM — matches intent patterns."""
+    text = user_text.lower().strip()
+
+    if not had_tools:
+        # First turn — reason about what the user wants.
+        if re.search(r"create (?:a )?(?:task|todo)", text) and "delete" not in text:
+            return (
+                "The user wants to create a new task. I'll parse the title and "
+                "any due date from their request, then call create_task with the "
+                "appropriate arguments."
+            )
+        if "delete" in text and "completed" in text:
+            return (
+                "The user wants to delete all completed tasks. I'll first fetch "
+                "completed tasks with get_tasks, then use bulk_delete to remove "
+                "them all at once."
+            )
+        if re.search(r"summar|what should i|this week", text):
+            return (
+                "The user wants a summary of their tasks for this week. I'll "
+                "call summarize_tasks with the this_week scope to get an "
+                "overview of what's due."
+            )
+        if re.search(r"today|what'?s due|upcoming", text):
+            return (
+                "The user wants to see what's due today. I'll fetch active "
+                "tasks sorted by due date."
+            )
+        if re.search(r"show|list|see", text) and re.search(r"urgent|high priority", text):
+            return (
+                "The user wants to see urgent tasks. I'll filter tasks by "
+                "priority to show what needs immediate attention."
+            )
+        if re.search(r"mark.*completed", text):
+            return (
+                "The user wants to mark tasks as completed. I'll search for "
+                "the relevant tasks first, then update their status."
+            )
+        if re.search(r"reschedule|move", text):
+            return (
+                "The user wants to reschedule tasks. I'll identify the target "
+                "date and use schedule_tasks to move them."
+            )
+        # Out of scope or greeting
+        if text.strip() == "" or text in ("hello", "hi", "hey"):
+            return "The user is greeting me. I'll respond with a friendly greeting."
+        return (
+            "This request seems outside my task management scope. I'll respond "
+            "with a friendly explanation of what I can help with."
+        )
+
+    # After tools executed — reason about results.
+    results = state.get("execution_results", [])
+    if results:
+        last_result = results[-1]
+        if isinstance(last_result, dict) and last_result.get("ok"):
+            return (
+                "The tool executed successfully. I'll now provide a concise "
+                "summary of what was accomplished."
+            )
+        if isinstance(last_result, dict) and not last_result.get("ok"):
+            return (
+                "The tool encountered an error. I'll report the failure to the "
+                "user and suggest next steps."
+            )
+    return "I've completed the requested actions. Let me summarize the results."
 
 
 async def _call_model_node(deps: GraphDeps, state: AgentState) -> dict[str, Any]:
@@ -640,6 +776,9 @@ def build_graph(
     async def init_node(state: AgentState) -> dict[str, Any]:
         return await _init_node(deps, state)
 
+    async def think_node(state: AgentState) -> dict[str, Any]:
+        return await _think_node(deps, state)
+
     async def call_model_node(state: AgentState) -> dict[str, Any]:
         return await _call_model_node(deps, state)
 
@@ -656,12 +795,14 @@ def build_graph(
         return _after_tools(deps, state)
 
     graph.add_node("init", init_node)
+    graph.add_node("think", think_node)
     graph.add_node("call_model", call_model_node)
     graph.add_node("execute_tools", execute_tools_node)
     graph.add_node("finalize", finalize_node)
 
     graph.add_edge(START, "init")
-    graph.add_edge("init", "call_model")
+    graph.add_edge("init", "think")
+    graph.add_edge("think", "call_model")
     graph.add_conditional_edges(
         "call_model",
         should_continue,

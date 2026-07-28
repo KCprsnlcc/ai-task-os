@@ -21,6 +21,19 @@ class TextEvent(BaseModel):
     delta: str
 
 
+class ThinkingEvent(BaseModel):
+    """Chain-of-thought reasoning step emitted before the agent acts.
+
+    Shows the user the agent's reasoning process — what it understands from
+    the conversation, what it plans to do, and why. Emitted by the ``think``
+    graph node before ``call_model`` so the UI can render a collapsible
+    "Thinking" section.
+    """
+
+    type: Literal["thinking"] = "thinking"
+    delta: str
+
+
 class PausedEvent(BaseModel):
     """Agent paused awaiting tool approval/execution."""
 

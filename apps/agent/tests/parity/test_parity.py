@@ -277,7 +277,10 @@ async def test_parity(golden_file: Path) -> None:
     )
 
     # 1. Event TYPE sequence must match exactly (the core parity gate).
-    py_types = [_event_type(e) for e in events]
+    # Filter out ``thinking`` events — they are a Python-only chain-of-thought
+    # addition not present in the TS golden captures, and do not affect the
+    # agentic loop's behavioural parity.
+    py_types = [t for e in events if (t := _event_type(e)) != "thinking"]
     golden_types = [_event_type(e) for e in data["events"]]
     assert py_types == golden_types, (
         f"{golden_file.name}: event type sequence mismatch\n"

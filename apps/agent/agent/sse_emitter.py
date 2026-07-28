@@ -26,6 +26,7 @@ from agent.schemas.events import (
     ResultEvent,
     ResumedEvent,
     TextEvent,
+    ThinkingEvent,
     ToolEvent,
 )
 
@@ -45,6 +46,15 @@ class SSEEventEmitter:
     def emit_text(self, delta: str) -> None:
         """Emit an incremental assistant text delta."""
         self._emit(TextEvent(delta=delta))
+
+    def emit_thinking(self, delta: str) -> None:
+        """Emit a chain-of-thought reasoning step.
+
+        Emitted by the ``think`` graph node before ``call_model`` so the UI
+        can render a collapsible "Thinking" section showing the agent's
+        reasoning process.
+        """
+        self._emit(ThinkingEvent(delta=delta))
 
     def emit_paused(self) -> None:
         """Emit a paused marker (agent awaiting tool execution)."""
