@@ -1,0 +1,16 @@
+{
+  "input": "keep searching forever",
+  "events": [
+    "data: {\"type\":\"paused\",\"reason\":\"tool_calls\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"search_tasks\",\"status\":\"validated\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"search_tasks\",\"status\":\"executing\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"search_tasks\",\"status\":\"success\"}\n\n",
+    "data: {\"type\":\"resumed\"}\n\n",
+    "data: {\"type\":\"paused\",\"reason\":\"tool_calls\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"search_tasks\",\"status\":\"validated\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"search_tasks\",\"status\":\"executing\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"search_tasks\",\"status\":\"success\"}\n\n",
+    "data: {\"type\":\"resumed\"}\n\n",
+    "data: {\"type\":\"result\",\"assistantText\":\"Done.\",\"toolCalls\":[{\"id\":\"call_1_0\",\"toolName\":\"search_tasks\",\"arguments\":{\"query\":\"turn1\"},\"result\":{\"tasks\":[],\"count\":0},\"status\":\"success\",\"correlationId\":\"corr_1785271651312_v8wavz\",\"startedAt\":\"2026-07-28T20:47:31.315Z\",\"finishedAt\":\"2026-07-28T20:47:31.315Z\",\"durationMs\":0,\"retryCount\":0},{\"id\":\"call_2_0\",\"toolName\":\"search_tasks\",\"arguments\":{\"query\":\"turn2\"},\"result\":{\"tasks\":[],\"count\":0},\"status\":\"success\",\"correlationId\":\"corr_1785271651312_v8wavz\",\"startedAt\":\"2026-07-28T20:47:31.315Z\",\"finishedAt\":\"2026-07-28T20:47:31.315Z\",\"durationMs\":0,\"retryCount\":0}],\"executionResults\":[{\"ok\":true,\"toolName\":\"search_tasks\",\"args\":{\"query\":\"turn1\"},\"result\":{\"tasks\":[],\"count\":0},\"durationMs\":0,\"attempts\":1},{\"ok\":true,\"toolName\":\"search_tasks\",\"args\":{\"query\":\"turn2\"},\"result\":{\"tasks\":[],\"count\":0},\"durationMs\":0,\"attempts\":1}],\"correlationId\":\"corr_1785271651312_v8wavz\",\"turns\":2,\"model\":\"mock/max-turns\",\"promptTokenCount\":12,\"completionTokenCount\":16,\"totalTokenCount\":28,\"estimatedCostUsd\":0.000011}\n\n"
+  ]
+}
