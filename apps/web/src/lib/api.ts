@@ -22,7 +22,7 @@ import type {
   Notification,
   NotificationKind,
   ActivityLog,
-} from '@ai-task-os/shared';
+} from '@tusk/shared';
 import { env, getAuthToken } from './env';
 
 export class ApiError extends Error {

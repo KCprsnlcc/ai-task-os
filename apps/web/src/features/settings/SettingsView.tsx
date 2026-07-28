@@ -17,7 +17,7 @@ import {
   useDeleteLabel,
 } from '@/hooks/use-tasks';
 import { useSettingsStore } from '@/store/settings-store';
-import type { Theme, Priority } from '@ai-task-os/shared';
+import type { Theme, Priority } from '@tusk/shared';
 import { cn } from '@/lib/utils';
 
 const SHORTCUTS = [

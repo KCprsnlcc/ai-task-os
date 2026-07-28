@@ -1,5 +1,5 @@
 {
-  "name": "@ai-task-os/api",
+  "name": "@tusk/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "clean": "rimraf dist .turbo"
   },
   "dependencies": {
-    "@ai-task-os/shared": "workspace:*",
+    "@tusk/shared": "workspace:*",
     "@hono/node-server": "^1.13.7",
     "@supabase/supabase-js": "^2.46.2",
     "dotenv": "^16.4.7",

@@ -3,7 +3,7 @@
  * client via Server-Sent Events.
  *
  * Why server-side: the OpenRouter API key must never reach the browser. The
- * harness itself is framework-agnostic (@ai-task-os/shared), so we instantiate
+ * harness itself is framework-agnostic (@tusk/shared), so we instantiate
  * it here with an OpenRouterClient (real key) or MockLLMClient (no key) and a
  * Supabase/in-memory TaskService. The web app simply consumes the SSE stream.
  *
@@ -23,7 +23,7 @@ import {
   OpenRouterClient,
   ConsoleExecutionLogger,
   type StreamingEvent,
-} from '@ai-task-os/shared';
+} from '@tusk/shared';
 import type { AuthVars } from '../auth';
 import { getTaskService } from '../services/factory';
 import { env } from '../env';

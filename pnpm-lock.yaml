@@ -23,7 +23,7 @@ importers:
 
   apps/api:
     dependencies:
-      '@ai-task-os/shared':
+      '@tusk/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@hono/node-server':
@@ -60,7 +60,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@ai-task-os/shared':
+      '@tusk/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@radix-ui/react-checkbox':

@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Activity, ChevronRight } from 'lucide-react';
 import { Card, CardContent, Skeleton } from '@/components/ui';
 import { useActivityLogs } from '@/hooks/use-observability';
-import type { ActivityLog } from '@ai-task-os/shared';
+import type { ActivityLog } from '@tusk/shared';
 import { cn } from '@/lib/utils';
 
 /** Relative time label (e.g. "5m ago", "2h ago", "3d ago"). No date library. */

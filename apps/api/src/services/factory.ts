@@ -3,7 +3,7 @@
  * Tests can inject a custom service via `setTaskServiceForTests`.
  */
 
-import type { TaskService } from '@ai-task-os/shared';
+import type { TaskService } from '@tusk/shared';
 import { adminClient } from '../supabase';
 import { SupabaseTaskService } from './supabase-task-service';
 

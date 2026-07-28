@@ -30,7 +30,7 @@ import { cn, formatDate } from '@/lib/utils';
 import { Button, Input, ScrollArea } from '@/components/ui';
 import { supabase } from '@/lib/supabase-client';
 import { NotificationBell } from './NotificationBell';
-import type { ViewId } from '@ai-task-os/shared';
+import type { ViewId } from '@tusk/shared';
 
 const NAV: Array<{ id: ViewId; label: string; icon: typeof ListTodo; path: string }> = [
   { id: 'today', label: 'Today', icon: ListTodo, path: '/tasks/today' },
@@ -97,7 +97,7 @@ export function Sidebar() {
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Sparkles className="h-4 w-4" />
           </div>
-          <span className="text-sm font-semibold">AI Task OS</span>
+          <span className="text-sm font-semibold">Tusk</span>
         </div>
         <div className="flex items-center gap-1">
           <NotificationBell />

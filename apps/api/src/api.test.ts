@@ -10,8 +10,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { createApp } from '../src/server';
 import { setTaskServiceForTests } from '../src/services/factory';
 import { setAgentForTests } from '../src/routes/agent';
-import { InMemoryTaskService } from '@ai-task-os/shared/testing';
-import { Agent, MockLLMClient, ConsoleExecutionLogger } from '@ai-task-os/shared';
+import { InMemoryTaskService } from '@tusk/shared/testing';
+import { Agent, MockLLMClient, ConsoleExecutionLogger } from '@tusk/shared';
 
 // Inject an in-memory service so tests don't need real Supabase.
 const service = new InMemoryTaskService();

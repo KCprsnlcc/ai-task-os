@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, HttpTaskService } from '@/lib/api';
-import type { Task, TaskCreateInput, TaskUpdateInput, TaskQuery, Priority, Notification } from '@ai-task-os/shared';
+import type { Task, TaskCreateInput, TaskUpdateInput, TaskQuery, Priority, Notification } from '@tusk/shared';
 import { useConversationStore } from '@/store/conversation-store';
 import { toast } from '@/store/notification-store';
 

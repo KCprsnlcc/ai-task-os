@@ -1,5 +1,5 @@
 /**
- * Domain schemas for AI Task OS.
+ * Domain schemas for Tusk.
  *
  * These Zod schemas are the single source of truth for the domain model. They
  * are shared across the API (request/response validation), the web app

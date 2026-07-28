@@ -1,4 +1,4 @@
-# AI Task OS
+# Tusk
 
 An AI-native task management platform where a Large Language Model operates the
 application through a secure, modular **Agent Harness**. Instead of suggesting

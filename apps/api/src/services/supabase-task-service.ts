@@ -6,11 +6,11 @@
  *
  * Row → domain mapping: Supabase returns snake_case columns with `null` for
  * optional fields; we normalise to the camelCase domain model defined in
- * @ai-task-os/shared. Labels are stored via the `task_labels` join table and
+ * @tusk/shared. Labels are stored via the `task_labels` join table and
  * hydrated into the task's `labels` string array (label names).
  */
 
-import type { TaskService, TaskQuery } from '@ai-task-os/shared';
+import type { TaskService, TaskQuery } from '@tusk/shared';
 import type {
   Task,
   TaskCreateInput,
@@ -26,7 +26,7 @@ import type {
   Notification,
   NotificationKind,
   ActivityLog,
-} from '@ai-task-os/shared';
+} from '@tusk/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 interface TaskRow {

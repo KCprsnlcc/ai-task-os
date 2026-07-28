@@ -1,5 +1,5 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- AI Task OS — Schema migration 0002: Row Level Security
+-- Tusk — Schema migration 0002: Row Level Security
 --
 -- Enables RLS on every tenant-scoped table and adds policies so a user can only
 -- see/modify their own rows when connecting with their JWT (anon key + auth).

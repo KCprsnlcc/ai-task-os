@@ -6,7 +6,7 @@ import { Button, Skeleton } from '@/components/ui';
 import { useAllTasks } from '@/hooks/use-tasks';
 import { useConversationStore } from '@/store/conversation-store';
 import { cn, dueLabel, isOverdue } from '@/lib/utils';
-import type { Priority, Task } from '@ai-task-os/shared';
+import type { Priority, Task } from '@tusk/shared';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 const MONTH_NAMES = [

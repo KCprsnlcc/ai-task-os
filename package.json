@@ -1,5 +1,5 @@
 {
-  "name": "ai-task-os",
+  "name": "tusk",
   "version": "0.1.0",
   "private": true,
   "description": "AI-native task management platform with an autonomous agent harness.",

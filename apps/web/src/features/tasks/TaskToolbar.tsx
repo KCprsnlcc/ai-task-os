@@ -5,7 +5,7 @@ import { Search, CheckSquare, Trash2, Archive, X, ArrowUpDown } from 'lucide-rea
 import { Input, Button, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Badge } from '@/components/ui';
 import { useConversationStore } from '@/store/conversation-store';
 import { useBulk, useCategories } from '@/hooks/use-tasks';
-import type { SortField, Priority } from '@ai-task-os/shared';
+import type { SortField, Priority } from '@tusk/shared';
 
 export function TaskToolbar() {
   const search = useConversationStore((s) => s.search);

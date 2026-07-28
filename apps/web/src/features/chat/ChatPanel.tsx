@@ -63,7 +63,7 @@ export function ChatPanel() {
           <Sparkles className="h-7 w-7" />
         </div>
         <div>
-          <h1 className="text-xl font-semibold">AI Task OS</h1>
+          <h1 className="text-xl font-semibold">Tusk</h1>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
             Your AI operates your tasks autonomously. Start a conversation to create, organize, and manage your work.
           </p>

@@ -5,7 +5,7 @@ import { useAllTasks, useLifecycle } from '@/hooks/use-tasks';
 import { useConversationStore } from '@/store/conversation-store';
 import { PriorityBadge } from './PriorityBadge';
 import { cn, dueLabel, isOverdue } from '@/lib/utils';
-import type { Task, TaskStatus } from '@ai-task-os/shared';
+import type { Task, TaskStatus } from '@tusk/shared';
 
 type ColumnKey = 'active' | 'completed' | 'archived';
 

@@ -7,7 +7,7 @@ import { PriorityBadge } from './PriorityBadge';
 import { useLifecycle, useDeleteTask, useCategories } from '@/hooks/use-tasks';
 import { useConversationStore } from '@/store/conversation-store';
 import { cn, dueLabel, isOverdue } from '@/lib/utils';
-import type { Task } from '@ai-task-os/shared';
+import type { Task } from '@tusk/shared';
 
 export function TaskItem({ task }: { task: Task }) {
   const lifecycle = useLifecycle();

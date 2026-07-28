@@ -2,7 +2,7 @@
 
 import { Badge } from '@/components/ui';
 import { cn } from '@/lib/utils';
-import type { Priority } from '@ai-task-os/shared';
+import type { Priority } from '@tusk/shared';
 
 const STYLES: Record<Priority, string> = {
   urgent: 'bg-red-500/15 text-red-500 border-red-500/30',

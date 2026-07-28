@@ -5,7 +5,7 @@
  */
 
 import { Bell, Info, CheckCircle2, AlertTriangle, XCircle, Trash2 } from 'lucide-react';
-import type { Notification } from '@ai-task-os/shared';
+import type { Notification } from '@tusk/shared';
 import { Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from '@/components/ui';
 import { useNotifications, useMarkNotificationRead, useDeleteNotification } from '@/hooks/use-tasks';
 import { cn } from '@/lib/utils';

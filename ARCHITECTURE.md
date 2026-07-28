@@ -1,6 +1,6 @@
 # Architecture
 
-AI Task OS is an AI-native task manager where a Large Language Model operates
+Tusk is an AI-native task manager where a Large Language Model operates
 the application through a structured **Agent Harness**. This document describes
 the system's modules, data flow, design decisions, and extension points.
 

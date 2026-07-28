@@ -8,7 +8,7 @@
  * harness chooses to emit.
  */
 
-import type { StreamingEvent } from '@ai-task-os/shared';
+import type { StreamingEvent } from '@tusk/shared';
 import { env, getAuthToken } from './env';
 
 export interface AgentRunResult {

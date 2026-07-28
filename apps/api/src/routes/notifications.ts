@@ -1,7 +1,7 @@
 /** Notification routes. */
 
 import { Hono } from 'hono';
-import { NotificationKindSchema } from '@ai-task-os/shared';
+import { NotificationKindSchema } from '@tusk/shared';
 import type { AuthVars } from '../auth';
 import { getTaskService } from '../services/factory';
 

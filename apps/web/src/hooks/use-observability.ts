@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { HttpTaskService } from '@/lib/api';
-import type { ActivityLog, ExecutionLog, ToolCall } from '@ai-task-os/shared';
+import type { ActivityLog, ExecutionLog, ToolCall } from '@tusk/shared';
 
 const service = new HttpTaskService();
 // The API extracts the real userId from the JWT; this placeholder satisfies

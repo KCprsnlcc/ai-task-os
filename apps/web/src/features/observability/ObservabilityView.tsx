@@ -6,7 +6,7 @@
 import { Zap, Clock, DollarSign, Activity } from 'lucide-react';
 import { Card, CardContent, Tabs, TabsList, TabsTrigger, TabsContent, Badge, Skeleton } from '@/components/ui';
 import { useExecutionLogs, useToolCalls } from '@/hooks/use-observability';
-import type { ExecutionLog, ToolCall, ToolCallStatus } from '@ai-task-os/shared';
+import type { ExecutionLog, ToolCall, ToolCallStatus } from '@tusk/shared';
 import { cn } from '@/lib/utils';
 
 /** Relative time label (e.g. "5m ago", "2h ago", "3d ago"). No date library. */

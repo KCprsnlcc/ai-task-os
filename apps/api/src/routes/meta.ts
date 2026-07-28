@@ -1,7 +1,7 @@
 /** Analytics, preferences, labels, categories routes. */
 
 import { Hono } from 'hono';
-import { UserPreferencesSchema } from '@ai-task-os/shared';
+import { UserPreferencesSchema } from '@tusk/shared';
 import type { AuthVars } from '../auth';
 import { getTaskService } from '../services/factory';
 

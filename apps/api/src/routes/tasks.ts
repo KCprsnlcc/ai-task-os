@@ -2,7 +2,7 @@
  * Task routes: CRUD, lifecycle, bulk operations, listing with filters/sort.
  *
  * All routes require auth (userId attached by middleware). Input is validated
- * with Zod schemas from @ai-task-os/shared. Errors are returned as
+ * with Zod schemas from @tusk/shared. Errors are returned as
  * `{ error, details? }` with appropriate HTTP status.
  */
 
@@ -11,8 +11,8 @@ import {
   TaskCreateInputSchema,
   TaskUpdateInputSchema,
   PrioritySchema,
-} from '@ai-task-os/shared';
-import type { TaskQuery } from '@ai-task-os/shared';
+} from '@tusk/shared';
+import type { TaskQuery } from '@tusk/shared';
 import type { AuthVars } from '../auth';
 import { getTaskService } from '../services/factory';
 

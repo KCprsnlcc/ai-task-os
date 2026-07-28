@@ -81,6 +81,6 @@ function shouldBoot(): boolean {
 if (shouldBoot()) {
   serve({ fetch: app.fetch, port: env.port }, (info) => {
     // eslint-disable-next-line no-console
-    console.log(`AI Task OS API listening on http://localhost:${info.port}`);
+    console.log(`Tusk API listening on http://localhost:${info.port}`);
   });
 }

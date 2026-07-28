@@ -24,26 +24,26 @@ pnpm format:check     # prettier check
 ### packages/shared
 
 ```bash
-pnpm --filter @ai-task-os/shared build
-pnpm --filter @ai-task-os/shared test
-pnpm --filter @ai-task-os/shared typecheck
+pnpm --filter @tusk/shared build
+pnpm --filter @tusk/shared test
+pnpm --filter @tusk/shared typecheck
 ```
 
 ### apps/api
 
 ```bash
-pnpm --filter @ai-task-os/api dev        # Hono dev server (port 8787)
-pnpm --filter @ai-task-os/api build
-pnpm --filter @ai-task-os/api test
+pnpm --filter @tusk/api dev        # Hono dev server (port 8787)
+pnpm --filter @tusk/api build
+pnpm --filter @tusk/api test
 ```
 
 ### apps/web
 
 ```bash
-pnpm --filter @ai-task-os/web dev        # Vite dev server (port 5173)
-pnpm --filter @ai-task-os/web build
-pnpm --filter @ai-task-os/web typecheck
-pnpm --filter @ai-task-os/web test:e2e   # Playwright
+pnpm --filter @tusk/web dev        # Vite dev server (port 5173)
+pnpm --filter @tusk/web build
+pnpm --filter @tusk/web typecheck
+pnpm --filter @tusk/web test:e2e   # Playwright
 ```
 
 ## Environment

@@ -1,7 +1,7 @@
 /** Conversation store — active conversation + UI filters/sort for tasks. */
 
 import { create } from 'zustand';
-import type { Conversation, ViewId, SortField, SortDirection, Priority } from '@ai-task-os/shared';
+import type { Conversation, ViewId, SortField, SortDirection, Priority } from '@tusk/shared';
 import { useSettingsStore } from './settings-store';
 
 interface ConversationState {
