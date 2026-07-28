@@ -14,7 +14,6 @@ pnpm build            # build all workspaces (turbo, cached)
 pnpm typecheck        # tsc --noEmit across workspaces (strict, no implicit any)
 pnpm lint             # eslint across workspaces
 pnpm test             # vitest unit tests (uses MockLLMClient + in-memory TaskService)
-pnpm test:e2e         # playwright e2e (requires web + api running, or run by turbo)
 pnpm format           # prettier write
 pnpm format:check     # prettier check
 ```
@@ -25,16 +24,9 @@ pnpm format:check     # prettier check
 
 ```bash
 pnpm --filter @tusk/shared build
+pnpm --filter @tusk/shared build:edge  # esbuild bundle for supabase edge function
 pnpm --filter @tusk/shared test
 pnpm --filter @tusk/shared typecheck
-```
-
-### apps/api
-
-```bash
-pnpm --filter @tusk/api dev        # Hono dev server (port 8787)
-pnpm --filter @tusk/api build
-pnpm --filter @tusk/api test
 ```
 
 ### apps/web
@@ -48,12 +40,13 @@ pnpm --filter @tusk/web test:e2e   # Playwright
 
 ## Environment
 
-- Copy `.env.example` to `.env` at root and into `apps/api` / `apps/web` as needed.
+- Copy `.env.example` to `.env` at root and into `apps/web` as needed.
 - `OPENROUTER_API_KEY` is **required** — there is no mock fallback at runtime.
   `MockLLMClient` is used only by the Vitest unit tests.
-- `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` (api) and `VITE_SUPABASE_URL` /
-  `VITE_SUPABASE_ANON_KEY` (web) are required. There is no in-memory fallback
-  at runtime; `InMemoryTaskService` is used only by the Vitest unit tests.
+- `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` (edge function) and
+  `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (web) are required. There is
+  no in-memory fallback at runtime; `InMemoryTaskService` is used only by the
+  Vitest unit tests.
 
 ## Verification checklist before declaring done
 
@@ -62,7 +55,7 @@ pnpm --filter @tusk/web test:e2e   # Playwright
 - [ ] `pnpm lint` passes
 - [ ] `pnpm test` passes (harness + tools + schemas)
 - [ ] `pnpm build` succeeds for all workspaces
-- [ ] `pnpm test:e2e` passes (chat → tool call → UI refresh) when servers are up
+- [ ] `pnpm build:edge` produces `supabase/functions/agent-run/edge-bundle.js`
 
 ## Conventions
 
