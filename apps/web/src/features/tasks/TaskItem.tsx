@@ -41,22 +41,30 @@ export function TaskItem({ task }: { task: Task }) {
         aria-label="Select task"
       />
       <button
-        className="flex flex-1 items-center gap-2 text-left"
-        onClick={() => setInspected(task.id)}
+        onClick={(e) => {
+          e.stopPropagation();
+          lifecycle.mutate({ id: task.id, action: completed ? 'uncomplete' : 'complete' });
+        }}
+        className={cn(
+          'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+          completed ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40 hover:border-primary',
+        )}
+        aria-label={completed ? 'Mark incomplete' : 'Mark complete'}
       >
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            lifecycle.mutate({ id: task.id, action: completed ? 'uncomplete' : 'complete' });
-          }}
-          className={cn(
-            'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
-            completed ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40 hover:border-primary',
-          )}
-          aria-label={completed ? 'Mark incomplete' : 'Mark complete'}
-        >
-          {completed && <span className="text-[10px]">✓</span>}
-        </button>
+        {completed && <span className="text-[10px]">✓</span>}
+      </button>
+      <div
+        role="button"
+        tabIndex={0}
+        className="flex flex-1 items-center gap-2 text-left cursor-pointer"
+        onClick={() => setInspected(task.id)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setInspected(task.id);
+          }
+        }}
+      >
         <div className="min-w-0 flex-1">
           <p className={cn('truncate text-sm', completed && 'line-through')}>{task.title}</p>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -83,7 +91,7 @@ export function TaskItem({ task }: { task: Task }) {
             )}
           </div>
         </div>
-      </button>
+      </div>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
