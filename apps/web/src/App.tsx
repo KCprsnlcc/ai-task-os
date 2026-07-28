@@ -16,6 +16,8 @@ import { KanbanView } from '@/features/tasks/KanbanView';
 import { CalendarView } from '@/features/tasks/CalendarView';
 import { ChatPanel } from '@/features/chat/ChatPanel';
 import { AnalyticsView } from '@/features/analytics/AnalyticsView';
+import { ActivityView } from '@/features/activity/ActivityView';
+import { ObservabilityView } from '@/features/observability/ObservabilityView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { useAuth } from '@/features/auth/useAuth';
@@ -53,6 +55,8 @@ function AuthenticatedApp() {
             <Route path="/chat" element={<ChatPanel />} />
             <Route path="/chat/:conversationId" element={<ChatRoute />} />
             <Route path="/analytics" element={<AnalyticsView />} />
+            <Route path="/activity" element={<ActivityView />} />
+            <Route path="/observability" element={<ObservabilityView />} />
             <Route path="/settings" element={<SettingsView />} />
             <Route path="*" element={<Navigate to="/tasks/today" replace />} />
           </Routes>

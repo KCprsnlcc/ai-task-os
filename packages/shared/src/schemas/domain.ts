@@ -208,16 +208,30 @@ export const UserPreferencesSchema = z.object({
 });
 export type UserPreferences = z.infer<typeof UserPreferencesSchema>;
 
+export const NotificationKindSchema = z.enum(['info', 'success', 'warning', 'error']);
+export type NotificationKind = z.infer<typeof NotificationKindSchema>;
+
 export const NotificationSchema = z.object({
   id: z.string(),
   userId: z.string(),
-  kind: z.enum(['info', 'success', 'warning', 'error']),
+  kind: NotificationKindSchema,
   title: z.string(),
   body: z.string().optional(),
   read: z.boolean().default(false),
   createdAt: z.string(),
 });
 export type Notification = z.infer<typeof NotificationSchema>;
+
+export const ActivityLogSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  action: z.string(),
+  entityType: z.string().nullable().optional(),
+  entityId: z.string().nullable().optional(),
+  metadata: z.record(z.unknown()).nullable().optional(),
+  createdAt: z.string(),
+});
+export type ActivityLog = z.infer<typeof ActivityLogSchema>;
 
 // ─── Analytics ───────────────────────────────────────────────────────────────
 

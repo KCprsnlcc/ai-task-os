@@ -101,3 +101,47 @@ meta.delete('/labels/:id', async (c) => {
     return c.json({ error: (e as Error).message }, 400);
   }
 });
+
+// ─── Activity logs & execution observability (reads) ─────────────────────────
+
+meta.get('/activity-logs', async (c) => {
+  const limit = parseLimit(c.req.query('limit'));
+  const logs = await getTaskService().listActivityLogs(c.get('userId'), limit);
+  return c.json({ activityLogs: logs });
+});
+
+meta.post('/activity-logs', async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    if (!body.action || typeof body.action !== 'string') {
+      return c.json({ error: 'action is required' }, 400);
+    }
+    const log = await getTaskService().logActivity(c.get('userId'), {
+      action: body.action,
+      entityType: body.entityType,
+      entityId: body.entityId,
+      metadata: body.metadata,
+    });
+    return c.json({ activityLog: log }, 201);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+
+meta.get('/execution-logs', async (c) => {
+  const limit = parseLimit(c.req.query('limit'));
+  const logs = await getTaskService().listExecutionLogs(c.get('userId'), limit);
+  return c.json({ executionLogs: logs });
+});
+
+meta.get('/tool-calls', async (c) => {
+  const limit = parseLimit(c.req.query('limit'));
+  const calls = await getTaskService().listToolCalls(c.get('userId'), limit);
+  return c.json({ toolCalls: calls });
+});
+
+function parseLimit(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : undefined;
+}

@@ -19,6 +19,9 @@ import type {
   Category,
   Label,
   Analytics,
+  Notification,
+  NotificationKind,
+  ActivityLog,
 } from '@ai-task-os/shared';
 import { env, getAuthToken } from './env';
 
@@ -165,6 +168,33 @@ export class HttpTaskService implements TaskService {
   }
   async recordExecutionLog(userId: string, log: Omit<ExecutionLog, 'id'>): Promise<ExecutionLog> {
     return { ...log, id: `log_${Date.now()}` };
+  }
+  async listNotifications(userId: string): Promise<Notification[]> {
+    return (await api.get<{ notifications: Notification[] }>('/notifications')).notifications;
+  }
+  async createNotification(userId: string, input: { kind: NotificationKind; title: string; body?: string }): Promise<Notification> {
+    return (await api.post<{ notification: Notification }>('/notifications', input)).notification;
+  }
+  async markNotificationRead(userId: string, id: string, read: boolean): Promise<Notification> {
+    return (await api.patch<{ notification: Notification }>(`/notifications/${id}`, { read })).notification;
+  }
+  async deleteNotification(userId: string, id: string): Promise<void> {
+    await api.delete(`/notifications/${id}`);
+  }
+  async logActivity(userId: string, input: { action: string; entityType?: string; entityId?: string; metadata?: Record<string, unknown> }): Promise<ActivityLog> {
+    return (await api.post<{ activityLog: ActivityLog }>('/meta/activity-logs', input)).activityLog;
+  }
+  async listActivityLogs(userId: string, limit?: number): Promise<ActivityLog[]> {
+    const qs = limit ? `?limit=${limit}` : '';
+    return (await api.get<{ activityLogs: ActivityLog[] }>(`/meta/activity-logs${qs}`)).activityLogs;
+  }
+  async listExecutionLogs(userId: string, limit?: number): Promise<ExecutionLog[]> {
+    const qs = limit ? `?limit=${limit}` : '';
+    return (await api.get<{ executionLogs: ExecutionLog[] }>(`/meta/execution-logs${qs}`)).executionLogs;
+  }
+  async listToolCalls(userId: string, limit?: number): Promise<ToolCall[]> {
+    const qs = limit ? `?limit=${limit}` : '';
+    return (await api.get<{ toolCalls: ToolCall[] }>(`/meta/tool-calls${qs}`)).toolCalls;
   }
   async getPreferences(userId: string): Promise<UserPreferences> {
     return (await api.get<{ preferences: UserPreferences }>('/preferences')).preferences;

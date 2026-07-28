@@ -27,6 +27,9 @@ import type {
   Category,
   Label,
   Analytics,
+  Notification,
+  NotificationKind,
+  ActivityLog,
 } from '../schemas/domain';
 
 // Re-export domain types so harness modules can import them from this barrel.
@@ -42,6 +45,9 @@ export type {
   Category,
   Label,
   Analytics,
+  Notification,
+  NotificationKind,
+  ActivityLog,
 };
 
 // ─── TaskService ─────────────────────────────────────────────────────────────
@@ -107,6 +113,20 @@ export interface TaskService {
   // Observability persistence (best-effort)
   recordToolCall(userId: string, call: Omit<ToolCall, 'id'>): Promise<ToolCall>;
   recordExecutionLog(userId: string, log: Omit<ExecutionLog, 'id'>): Promise<ExecutionLog>;
+
+  // Notifications
+  listNotifications(userId: string): Promise<Notification[]>;
+  createNotification(userId: string, input: { kind: NotificationKind; title: string; body?: string }): Promise<Notification>;
+  markNotificationRead(userId: string, id: string, read: boolean): Promise<Notification>;
+  deleteNotification(userId: string, id: string): Promise<void>;
+
+  // Activity logs
+  logActivity(userId: string, input: { action: string; entityType?: string; entityId?: string; metadata?: Record<string, unknown> }): Promise<ActivityLog>;
+  listActivityLogs(userId: string, limit?: number): Promise<ActivityLog[]>;
+
+  // Execution observability (reads — writes already exist)
+  listExecutionLogs(userId: string, limit?: number): Promise<ExecutionLog[]>;
+  listToolCalls(userId: string, limit?: number): Promise<ToolCall[]>;
 
   // Preferences
   getPreferences(userId: string): Promise<UserPreferences>;

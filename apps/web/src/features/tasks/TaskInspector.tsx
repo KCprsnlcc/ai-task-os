@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Calendar, Flag, Tag, Clock, FileText, Archive, RotateCcw, Trash2, Folder } from 'lucide-react';
+import { X, Calendar, Flag, Tag, Clock, FileText, Archive, RotateCcw, Trash2, Folder, Bell } from 'lucide-react';
 import { Button, Separator, Badge, Skeleton, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Input } from '@/components/ui';
 import { PriorityBadge } from './PriorityBadge';
 import { useTask, useLifecycle, useDeleteTask, useUpdateTask, useCategories, useLabels } from '@/hooks/use-tasks';
@@ -74,6 +74,12 @@ export function TaskInspector() {
                         {formatDate(task.dueDate, { withTime: true })} · {dueLabel(task.dueDate)}
                       </span>
                     ) : '—'}
+                  </Row>
+                  <Row icon={Bell} label="Reminder">
+                    <ReminderInput
+                      value={task.reminderAt ?? null}
+                      onChange={(value) => update.mutate({ id: task.id, reminderAt: value ? new Date(value).toISOString() : null })}
+                    />
                   </Row>
                   <Row icon={Flag} label="Priority">{task.priority}</Row>
                   <Row icon={Folder} label="Category">
@@ -186,6 +192,32 @@ function Row({ icon: Icon, label, children }: { icon: typeof Calendar; label: st
 
 function ColorDot({ color }: { color: string }) {
   return <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
+}
+
+/** Native HTML5 datetime-local picker for a task reminder. */
+function ReminderInput({ value, onChange }: { value: string | null; onChange: (value: string) => void }) {
+  // datetime-local inputs expect YYYY-MM-DDTHH:MM (no seconds/timezone).
+  const localValue = value ? new Date(value).toISOString().slice(0, 16) : '';
+  return (
+    <div className="flex items-center gap-1.5">
+      <input
+        type="datetime-local"
+        value={localValue}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-7 w-44 rounded-md border border-input bg-background px-2 py-1 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          className="rounded-sm text-muted-foreground hover:bg-foreground/20 hover:text-foreground"
+          aria-label="Clear reminder"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  );
 }
 
 function LabelInput({

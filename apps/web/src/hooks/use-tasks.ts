@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, HttpTaskService } from '@/lib/api';
-import type { Task, TaskCreateInput, TaskUpdateInput, TaskQuery, Priority } from '@ai-task-os/shared';
+import type { Task, TaskCreateInput, TaskUpdateInput, TaskQuery, Priority, Notification } from '@ai-task-os/shared';
 import { useConversationStore } from '@/store/conversation-store';
 import { toast } from '@/store/notification-store';
 
@@ -281,6 +281,49 @@ export function useMessages(conversationId: string | null) {
     queryKey: conversationKeys.messages(conversationId ?? ''),
     queryFn: () => service.listMessages(USER_ID_PLACEHOLDER, conversationId!),
     enabled: !!conversationId,
+  });
+}
+
+// Notifications
+export const notificationKeys = {
+  all: ['notifications'] as const,
+};
+
+export type NotificationCreateInput = {
+  kind: Notification['kind'];
+  title: string;
+  body?: string;
+};
+
+export function useNotifications() {
+  return useQuery({
+    queryKey: notificationKeys.all,
+    queryFn: async () => service.listNotifications(USER_ID_PLACEHOLDER),
+  });
+}
+
+export function useCreateNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NotificationCreateInput) => service.createNotification(USER_ID_PLACEHOLDER, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: notificationKeys.all }),
+  });
+}
+
+export function useMarkNotificationRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, read }: { id: string; read: boolean }) =>
+      service.markNotificationRead(USER_ID_PLACEHOLDER, id, read),
+    onSuccess: () => qc.invalidateQueries({ queryKey: notificationKeys.all }),
+  });
+}
+
+export function useDeleteNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => service.deleteNotification(USER_ID_PLACEHOLDER, id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: notificationKeys.all }),
   });
 }
 

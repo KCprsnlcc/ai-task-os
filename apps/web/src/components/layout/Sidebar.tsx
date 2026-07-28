@@ -20,6 +20,7 @@ import {
   PanelLeftOpen,
   Sparkles,
   LogOut,
+  Activity,
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useConversations, useCreateConversation, useDeleteConversation, useUpdateConversation } from '@/hooks/use-tasks';
@@ -28,6 +29,7 @@ import { useSettingsStore } from '@/store/settings-store';
 import { cn, formatDate } from '@/lib/utils';
 import { Button, Input, ScrollArea } from '@/components/ui';
 import { supabase } from '@/lib/supabase-client';
+import { NotificationBell } from './NotificationBell';
 import type { ViewId } from '@ai-task-os/shared';
 
 const NAV: Array<{ id: ViewId; label: string; icon: typeof ListTodo; path: string }> = [
@@ -38,6 +40,8 @@ const NAV: Array<{ id: ViewId; label: string; icon: typeof ListTodo; path: strin
   { id: 'archived', label: 'Archived', icon: Archive, path: '/tasks/archived' },
   { id: 'kanban' as ViewId, label: 'Kanban', icon: KanbanSquare, path: '/tasks/kanban' },
   { id: 'calendar' as ViewId, label: 'Calendar', icon: CalendarDays, path: '/tasks/calendar' },
+  { id: 'activity' as ViewId, label: 'Activity', icon: Activity, path: '/activity' },
+  { id: 'observability' as ViewId, label: 'Observability', icon: Activity, path: '/observability' },
 ];
 
 export function Sidebar() {
@@ -95,9 +99,12 @@ export function Sidebar() {
           </div>
           <span className="text-sm font-semibold">AI Task OS</span>
         </div>
-        <Button variant="ghost" size="icon" onClick={toggle} aria-label="Collapse sidebar" className="h-7 w-7">
-          <PanelLeftClose className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <NotificationBell />
+          <Button variant="ghost" size="icon" onClick={toggle} aria-label="Collapse sidebar" className="h-7 w-7">
+            <PanelLeftClose className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       <div className="px-3 pb-2">

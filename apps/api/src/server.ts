@@ -13,6 +13,7 @@ import { authMiddleware, type AuthVars } from './auth';
 import { tasks } from './routes/tasks';
 import { conversations } from './routes/conversations';
 import { analytics, preferences, meta } from './routes/meta';
+import { notifications } from './routes/notifications';
 import { agent } from './routes/agent';
 import { env } from './env';
 
@@ -54,6 +55,7 @@ export function createApp(testMode = false): Hono<{ Variables: AuthVars }> {
   api.route('/analytics', analytics);
   api.route('/preferences', preferences);
   api.route('/meta', meta);
+  api.route('/notifications', notifications);
   api.route('/agent', agent);
 
   app.route('/api', api);
