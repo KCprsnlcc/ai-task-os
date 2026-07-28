@@ -26,7 +26,7 @@ await build({
   outfile: outFile,
   external: ['@supabase/supabase-js'],
   sourcemap: false,
-  minify: false,
+  minify: true,
   logLevel: 'info',
 });
 
