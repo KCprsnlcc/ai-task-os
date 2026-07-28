@@ -62,7 +62,7 @@ def _parse_one(call: Any) -> ParsedToolCall:
     args = call.get("args")
     if args is None:
         args = {}
-    raw_arguments = json.dumps(args, sort_keys=False, separators=(", ", ": "))
+    raw_arguments = json.dumps(args, sort_keys=False, separators=(",", ":"))
     # LangChain already parses args to a dict; if somehow it's a string, parse
     # it to mirror the TS JSON.parse path.
     if isinstance(args, str):

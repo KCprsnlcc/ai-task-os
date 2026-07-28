@@ -21,7 +21,7 @@ def test_parse_extracts_tool_calls() -> None:
     assert out.tool_calls[0].id == "c1"
     assert out.tool_calls[0].name == "create_task"
     assert out.tool_calls[0].arguments == {"title": "X"}
-    assert out.tool_calls[0].raw_arguments == '{"title": "X"}'
+    assert out.tool_calls[0].raw_arguments == '{"title":"X"}'
     assert out.tool_calls[0].parse_error is None
 
 
@@ -46,7 +46,7 @@ def test_parse_preserves_raw_arguments_for_dedup() -> None:
     )
     out = parse_response(msg)
     # raw_arguments should be a deterministic JSON string for dedup parity
-    assert out.tool_calls[0].raw_arguments == '{"title": "X"}'
+    assert out.tool_calls[0].raw_arguments == '{"title":"X"}'
 
 
 def test_parse_empty_args_become_empty_dict() -> None:
