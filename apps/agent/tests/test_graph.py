@@ -14,6 +14,7 @@ import pytest
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.tools import StructuredTool
 from pydantic import Field
 from typing_extensions import override
 
@@ -148,3 +149,106 @@ async def test_graph_max_turns_no_done_event() -> None:
     # Tool events should have fired (validated/executing/success) each turn.
     assert "tool" in types
     assert "resumed" in types
+
+
+class _BindToolsAwareMockLLM(BaseChatModel):
+    """A mock chat model that emits ``tool_calls`` ONLY when tools are bound.
+
+    Simulates a real LLM: ``bind_tools`` stores the tool schemas, and the
+    model emits a ``create_task`` tool call on the first turn (using the first
+    bound tool's name) and a final prose response on the second turn (after
+    tool results are in the message history). Without ``bind_tools`` being
+    called, ``_bound_tools`` is empty and the model emits no tool calls —
+    exactly mirroring how a real OpenRouter LLM behaves when tools aren't
+    bound.
+    """
+
+    model: str = Field(default="mock/bindtools-aware")
+    _bound_tools: list[Any] = []
+    _turn: int = 0
+
+    @property
+    def _llm_type(self) -> str:
+        return "bindtools-aware"
+
+    def bind_tools(self, tools: list[StructuredTool], **kwargs: Any) -> BaseChatModel:
+        # Return a new instance with tools bound, so the original is unchanged.
+        obj = _BindToolsAwareMockLLM()
+        obj._bound_tools = list(tools)
+        return obj
+
+    @override
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: Any = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        self._turn += 1
+        had_tool_results = any(getattr(m, "type", "") == "tool" for m in messages)
+
+        if self._bound_tools and not had_tool_results:
+            # First turn with tools bound → emit a create_task tool call.
+            tool_name = self._bound_tools[0].name
+            tool_calls = [
+                {"id": "call_bind_1", "name": tool_name, "args": {"title": "Bound tool task"}}
+            ]
+            msg = AIMessage(
+                content="",
+                tool_calls=tool_calls,
+                response_metadata={
+                    "model": self.model,
+                    "finish_reason": "tool_calls",
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 8, "total_tokens": 18},
+                },
+            )
+        else:
+            # Second turn (after tool results) OR no tools bound → final prose.
+            content = "Done — created the task." if self._bound_tools else "I can't do that."
+            msg = AIMessage(
+                content=content,
+                response_metadata={
+                    "model": self.model,
+                    "finish_reason": "stop",
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+                },
+            )
+        gen = ChatGeneration(message=msg, generation_info=msg.response_metadata)
+        return ChatResult(generations=[gen])
+
+    def invoke(self, input: Any, config: Any = None, **kwargs: Any) -> AIMessage:
+        if isinstance(input, list) and all(isinstance(m, BaseMessage) for m in input):
+            result = self._generate(list(input))
+            return result.generations[0].message  # type: ignore[no-any-return]
+        return super().invoke(input, config=config, **kwargs)  # type: ignore[no-any-return]
+
+
+@pytest.mark.asyncio
+async def test_graph_bind_tools_drives_crud() -> None:
+    """A bind_tools-aware LLM must drive a create_task tool call through the graph.
+
+    This is the regression test for the CRUD bug: before the fix, ``run_graph``
+    never called ``bind_tools``, so a real-LLM-style mock emitted no tool_calls
+    and CRUD silently no-oped. With the fix, ``run_graph`` binds the tool
+    catalogue and the model emits a ``create_task`` call.
+    """
+    svc = StubTaskService()
+    conv = await svc.create_conversation("u1", "BindTools")
+    llm = _BindToolsAwareMockLLM()
+    events: list[str] = []
+    em = SSEEventEmitter(events.append)
+    res = await run_graph(llm, "u1", conv.id, "create a task", svc, em)
+
+    types = _event_types(events)
+    # The tool must have executed: paused → tool → resumed → done.
+    assert "paused" in types, "expected paused event (tool call was emitted)"
+    assert "tool" in types, "expected tool event (tool executed)"
+    assert "resumed" in types
+    assert "done" in types
+    # A task must have been created in the service.
+    tasks = await svc.get_tasks("u1")
+    assert len(tasks) == 1
+    assert tasks[0].title == "Bound tool task"
+    # The assistant text must be the final prose, not the no-tool fallback.
+    assert res.assistant_text == "Done — created the task."
