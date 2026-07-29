@@ -76,13 +76,22 @@ export type Label = z.infer<typeof LabelSchema>;
 // ─── Task ────────────────────────────────────────────────────────────────────
 
 /**
- * ISO 8601 date-time string, or null/undefined. Validates that the value
- * parses as a real date so the LLM cannot store malformed dates like "Nov 29"
- * (missing year) that would render as wildly overdue in the UI.
+ * ISO 8601 date-time string in LOCAL time (no Z suffix or timezone offset),
+ * or null/undefined. Validates that the value parses as a real date and
+ * strips any UTC suffix so the browser interprets it as local time, not UTC.
  */
 const IsoDateTimeSchema = z
   .string()
   .nullable()
+  .transform((v) => {
+    if (v === null || v === undefined) return v;
+    // Strip trailing "Z" (UTC) or timezone offset (+HH:MM / -HH:MM) so the
+    // browser interprets the stored value as local time.
+    if (v.endsWith('Z')) return v.slice(0, -1);
+    const match = v.match(/[+-]\d{2}:\d{2}$/);
+    if (match) return v.slice(0, match.index);
+    return v;
+  })
   .refine(
     (v) => v === null || v === undefined || !Number.isNaN(Date.parse(v)),
     'Expected an ISO 8601 date-time string',

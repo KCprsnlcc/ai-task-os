@@ -82,19 +82,33 @@ _HEX = r"^#[0-9a-fA-F]{6}$"
 
 
 def _validate_iso_datetime(v: str | None) -> str | None:
-    """Reject malformed date strings (e.g. "Nov 29" missing a year).
+    """Reject malformed date strings and strip UTC suffixes.
 
     Mirrors the TS ``IsoDateTimeSchema`` refine: a non-null value must parse
-    as a real ISO 8601 date-time so the LLM cannot store dates that render as
-    wildly overdue in the UI.
+    as a real ISO 8601 date-time. Additionally strips any trailing "Z" or
+    timezone offset so the stored value is interpreted as LOCAL time by the
+    browser (which would otherwise convert "15:00Z" to local time, shifting
+    the displayed hour by the timezone offset).
     """
     if v is None or v == "":
         return v
+    # Strip UTC "Z" suffix and any timezone offset (+HH:MM / -HH:MM) so the
+    # browser interprets the stored value as local time, not UTC.
+    cleaned = v
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1]
+    else:
+        # Strip trailing +HH:MM or -HH:MM offset
+        import re
+
+        m = re.search(r"[+-]\d{2}:\d{2}$", cleaned)
+        if m:
+            cleaned = cleaned[: m.start()]
     try:
-        datetime.fromisoformat(v.replace("Z", "+00:00"))
+        datetime.fromisoformat(cleaned)
     except ValueError as exc:
         raise ValueError("Expected an ISO 8601 date-time string") from exc
-    return v
+    return cleaned
 
 
 class Category(BaseModel):

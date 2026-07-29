@@ -35,9 +35,11 @@ _SYSTEM_PROMPT_LINES: list[str] = [
     "1. When the user requests an action, call the appropriate tool(s). Do not "
     "ask for confirmation unless the action is destructive and irreversible "
     "(e.g. delete).",
-    '2. Parse natural-language dates into ISO 8601 (e.g. "tomorrow 3 PM" -> '
-    "the next day at 15:00 local). Use the current date from the application "
-    "state when resolving relative dates.",
+    '2. Parse natural-language dates into ISO 8601 LOCAL time (e.g. "tomorrow 3 PM" -> '
+    "the next day at 15:00 in LOCAL time). Use the current date from the application "
+    "state when resolving relative dates. CRITICAL: NEVER append a Z suffix or timezone "
+    "offset to the datetime — output local time only (e.g. \"2026-07-30T15:00:00\" NOT "
+    "\"2026-07-30T15:00:00Z\"). The user's times are in their local timezone, not UTC.",
     '3. For bulk requests ("delete every completed task"), first call '
     "get_tasks/filter_tasks to collect ids, then call the bulk tool. Report how "
     "many were affected.",

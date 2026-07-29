@@ -16,7 +16,6 @@ instances by ``MemoryManager.snapshot``) is appended verbatim.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 
 from langchain_core.messages import BaseMessage, SystemMessage
 
@@ -59,13 +58,20 @@ class ContextBuilder:
 
         Mirrors ``renderApplicationContext``: current date, current screen,
         active filters (JSON), selected task id, and the 5 most recent tool
-        calls. The current date is injected so the model can resolve relative
-        dates ("tomorrow", "Nov 29") into the correct ISO 8601 year, as
-        instructed by system prompt rule #2.
+        calls. The current date is injected in the server's local time so the
+        model can resolve relative dates ("tomorrow", "Nov 29", "3 PM") into
+        the correct local ISO 8601 datetime — NOT UTC — as instructed by
+        system prompt rule #2.
         """
         lines: list[str] = []
-        now = datetime.now(UTC)
-        lines.append(f"Current date: {now.isoformat()} (UTC)")
+        from datetime import datetime as _dt
+
+        now_local = _dt.now()  # server local time (matches the user's wall clock)
+        tz_name = now_local.strftime("%Z") or "local"
+        lines.append(
+            f"Current date (local {tz_name}): {now_local.strftime('%Y-%m-%d %H:%M %A')} — "
+            f"resolve all relative dates and times in LOCAL time, not UTC."
+        )
         lines.append(f"Current screen: {snapshot.application.currentScreen}")
         if snapshot.application.currentFilters:
             lines.append(
