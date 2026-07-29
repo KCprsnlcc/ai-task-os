@@ -21,6 +21,7 @@ emitter) into the agent execution flow, expressed as a LangGraph
             turns >= max_turns → finalize (NO `done` — parity quirk)
             else          → emit `resumed` → call_model (loop)
       → finalize         (format final text, persist final msg, emit `result`)
+      → generate_suggestions (best-effort LLM call, emit `suggestions` chips)
     END
 
 The CRITICAL parity quirk with the TS Dispatcher: the terminal ``done`` SSE
@@ -47,7 +48,7 @@ import time
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
@@ -75,6 +76,7 @@ from agent.prompts import build_system_prompt
 from agent.retry import RetryManager
 from agent.schemas.domain import Message, MessageRole
 from agent.sse_emitter import SSEEventEmitter, ToolStatus
+from agent.suggestions import generate_suggestions
 from agent.task_service import TaskService
 from agent.tools import ALL_TOOL_SPECS
 from agent.tools.base import ToolSpec, build_tools
@@ -673,6 +675,32 @@ async def _finalize_node(deps: GraphDeps, state: AgentState) -> dict[str, Any]:
     }
 
 
+async def _generate_suggestions_node(deps: GraphDeps, state: AgentState) -> dict[str, Any]:
+    """Generate follow-up suggestion chips and emit a `suggestions` SSE event.
+
+    Runs after ``_finalize_node``. Calls the LLM with a tight JSON prompt to
+    produce 2-4 short follow-up suggestions. Best-effort: on any failure
+    (malformed JSON, exception, empty items) no event is emitted and the
+    frontend falls back to its static chips. Never raises.
+    """
+    final_text = state.get("assistant_text", "")
+    if not final_text:
+        return {}
+    try:
+        snapshot = deps.memory.snapshot(build_system_prompt(deps.tool_specs))
+        history = list(snapshot.messages)
+        result = await generate_suggestions(deps.llm, history, final_text)
+        if result is not None:
+            deps.emitter.emit_suggestions(
+                cast(Literal["single", "multi"], result["mode"]),
+                list(result["items"]),
+            )
+    except Exception:
+        # Best-effort: never break the stream over suggestions.
+        pass
+    return {}
+
+
 # ---------------------------------------------------------------------------
 # Helpers.
 # ---------------------------------------------------------------------------
@@ -860,6 +888,9 @@ def build_graph(
     async def finalize_node(state: AgentState) -> dict[str, Any]:
         return await _finalize_node(deps, state)
 
+    async def generate_suggestions_node(state: AgentState) -> dict[str, Any]:
+        return await _generate_suggestions_node(deps, state)
+
     def should_continue(state: AgentState) -> str:
         return _should_continue(deps, state)
 
@@ -871,6 +902,7 @@ def build_graph(
     graph.add_node("call_model", call_model_node)
     graph.add_node("execute_tools", execute_tools_node)
     graph.add_node("finalize", finalize_node)
+    graph.add_node("generate_suggestions", generate_suggestions_node)
 
     graph.add_edge(START, "init")
     graph.add_edge("init", "think")
@@ -885,7 +917,8 @@ def build_graph(
         after_tools,
         {"finalize": "finalize", "call_model": "call_model"},
     )
-    graph.add_edge("finalize", END)
+    graph.add_edge("finalize", "generate_suggestions")
+    graph.add_edge("generate_suggestions", END)
 
     return graph.compile(checkpointer=checkpointer)
 

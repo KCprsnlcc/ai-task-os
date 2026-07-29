@@ -284,3 +284,71 @@ async def test_graph_emits_thinking_before_text() -> None:
         if f.startswith("data:") and '"thinking"' in f
     ]
     assert any("create" in str(e.get("delta", "")).lower() for e in thinking_events)
+
+
+@pytest.mark.asyncio
+async def test_graph_emits_suggestions_after_result() -> None:
+    """The graph must emit a `suggestions` event after `result` for any run.
+
+    The MockLLM's invoke is used by generate_suggestions too; since the mock
+    returns a final prose response (no tool_calls) for non-tool input, the
+    suggestions call will get a non-JSON string → generate_suggestions returns
+    None → no suggestions event. To force a suggestions event, we wrap the
+    MockLLM so that calls with a SystemMessage whose content mentions
+    "suggestion generator" return valid JSON.
+    """
+    from langchain_core.messages import AIMessage, SystemMessage
+
+    from agent.llm import MockLLM
+
+    class _SuggestionsMockLLM(MockLLM):
+        """MockLLM that returns valid suggestions JSON when prompted by the
+        suggestions generator (detected via a SystemMessage containing the
+        prompt marker), otherwise delegates to the normal MockLLM behaviour.
+        """
+
+        def invoke(self, input: Any, config: Any = None, **kwargs: Any) -> AIMessage:
+            if isinstance(input, list):
+                has_suggestion_prompt = any(
+                    isinstance(m, SystemMessage)
+                    and "suggestion generator" in (m.content if isinstance(m.content, str) else "")
+                    for m in input
+                )
+                if has_suggestion_prompt:
+                    return AIMessage(
+                        content='{"mode": "single", "items": ["high", "medium", "low"]}'
+                    )
+            return super().invoke(input, config=config, **kwargs)
+
+    svc = StubTaskService()
+    conv = await svc.create_conversation("u1", "Test")
+    llm = _SuggestionsMockLLM()
+    events: list[str] = []
+    em = SSEEventEmitter(events.append)
+    await run_graph(llm, "u1", conv.id, "hello", svc, em)
+    types = _event_types(events)
+    # `result` must come before `suggestions`.
+    assert "result" in types
+    assert "suggestions" in types
+    assert types.index("result") < types.index("suggestions")
+    # Verify the suggestions payload.
+    sugg_frame = next(f for f in events if '"type":"suggestions"' in f)
+    body = json.loads(sugg_frame.removeprefix("data: ").strip())
+    assert body["mode"] == "single"
+    assert body["items"] == ["high", "medium", "low"]
+
+
+@pytest.mark.asyncio
+async def test_graph_no_suggestions_event_when_generation_fails() -> None:
+    """When generate_suggestions returns None (e.g. MockLLM returns non-JSON),
+    no `suggestions` event is emitted. The run still succeeds.
+    """
+    svc = StubTaskService()
+    conv = await svc.create_conversation("u1", "Test")
+    llm = MockLLM()  # returns prose, not JSON → generate_suggestions returns None
+    events: list[str] = []
+    em = SSEEventEmitter(events.append)
+    await run_graph(llm, "u1", conv.id, "hello", svc, em)
+    types = _event_types(events)
+    assert "result" in types
+    assert "suggestions" not in types
