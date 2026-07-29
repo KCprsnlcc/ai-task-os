@@ -30,47 +30,48 @@ export function ChatPanel() {
   const createConv = useCreateConversation();
   const navigate = useNavigate();
   const bottomRef = useRef<HTMLDivElement>(null);
+  // Track which conversation was last loaded from the DB so we only reload
+  // when the user switches conversations — NOT when a query refetch fires
+  // after an agent run (which would wipe the streamed text).
+  const loadedConvRef = useRef<string | null>(null);
 
   const activeConversation = (conversations ?? []).find((c) => c.id === activeConversationId);
 
-  // When the active conversation changes, load its persisted messages + tool
-  // calls. Tool calls are attached to the assistant message that precedes them
-  // (by creation order) so the tool cards render on reload just like live runs.
+  // When the active conversation changes (not on refetch), load its persisted
+  // messages + tool calls from the DB. Tool calls are attached to the
+  // assistant message that precedes them so tool cards render on reload.
   useEffect(() => {
-    if (activeConversationId && persisted) {
-      reset();
-      const toolCalls = persistedToolCalls ?? [];
-      // Build a queue of tool calls ordered by startedAt; each assistant
-      // message consumes the tool calls whose IDs match its toolCalls array,
-      // falling back to consuming the next available ones for older messages
-      // that predate the messageId linkage.
-      const remaining = [...toolCalls];
-      const messages = persisted
-        .filter((m) => m.role === 'user' || m.role === 'assistant')
-        .map((m) => {
-          if (m.role !== 'assistant') {
-            return { id: m.id, role: 'user' as const, content: m.content, toolCalls: [] as ChatMessage['toolCalls'] };
-          }
-          // Match by tool call IDs stored on the message, or by order.
-          const matched: ChatMessage['toolCalls'] = [];
-          if (m.toolCalls.length > 0) {
-            for (const tcId of m.toolCalls) {
-              const idx = remaining.findIndex((tc) => tc.id === tcId);
-              if (idx >= 0) {
-                const tc = remaining.splice(idx, 1)[0]!;
-                matched.push({
-                  id: tc.id,
-                  toolName: tc.toolName,
-                  status: tc.status,
-                  message: tc.error ?? (typeof tc.result === 'string' ? tc.result : undefined),
-                });
-              }
+    if (!activeConversationId || !persisted) return;
+    // Only reload when switching conversations, not on query refetch.
+    if (loadedConvRef.current === activeConversationId) return;
+    loadedConvRef.current = activeConversationId;
+    reset();
+    const toolCalls = persistedToolCalls ?? [];
+    const remaining = [...toolCalls];
+    const messages = persisted
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .map((m) => {
+        if (m.role !== 'assistant') {
+          return { id: m.id, role: 'user' as const, content: m.content, toolCalls: [] as ChatMessage['toolCalls'] };
+        }
+        const matched: ChatMessage['toolCalls'] = [];
+        if (m.toolCalls.length > 0) {
+          for (const tcId of m.toolCalls) {
+            const idx = remaining.findIndex((tc) => tc.id === tcId);
+            if (idx >= 0) {
+              const tc = remaining.splice(idx, 1)[0]!;
+              matched.push({
+                id: tc.id,
+                toolName: tc.toolName,
+                status: tc.status,
+                message: tc.error ?? (typeof tc.result === 'string' ? tc.result : undefined),
+              });
             }
           }
-          return { id: m.id, role: 'assistant' as const, content: m.content, toolCalls: matched };
-        });
-      loadMessages(messages);
-    }
+        }
+        return { id: m.id, role: 'assistant' as const, content: m.content, toolCalls: matched };
+      });
+    loadMessages(messages);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversationId, persisted, persistedToolCalls]);
 
