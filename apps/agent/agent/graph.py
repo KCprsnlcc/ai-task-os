@@ -42,7 +42,7 @@ import contextlib
 import json
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -74,7 +74,7 @@ from agent.schemas.domain import Message, MessageRole
 from agent.sse_emitter import SSEEventEmitter, ToolStatus
 from agent.task_service import TaskService
 from agent.tools import ALL_TOOL_SPECS
-from agent.tools.base import ToolSpec
+from agent.tools.base import ToolSpec, build_tools
 from agent.validator import ToolSpec as ValidatorToolSpec
 from agent.validator import Validator
 
@@ -162,8 +162,11 @@ class GraphDeps:
     conversation_id: str
     correlation_id: str
     max_turns: int = DEFAULT_MAX_TURNS
-    # Lazily-built per run; tools are materialised once the ToolContext exists.
-    _llm_tools: list[dict[str, Any]] = field(default_factory=list)
+    # LLM with tools bound via ``bind_tools``, built once in ``run_graph``. The
+    # ``call_model`` node invokes this so the model can emit structured
+    # ``tool_calls``. ``None`` for MockLLM (which emits tool_calls directly) or
+    # if binding failed — ``_call_model_node`` falls back to ``llm`` in that case.
+    bound_llm: BaseChatModel | None = None
 
 
 def _now_iso() -> str:
@@ -248,7 +251,10 @@ async def _call_model_node(deps: GraphDeps, state: AgentState) -> dict[str, Any]
     snapshot = deps.memory.snapshot(system_prompt)
     messages: list[BaseMessage] = deps.context.build(snapshot)
 
-    response = deps.llm.invoke(messages)
+    # Use the tool-bound LLM when available so the model can emit structured
+    # ``tool_calls``. Falls back to the unbound LLM for MockLLM (which emits
+    # tool_calls directly) or if binding was skipped/failed.
+    response = (deps.bound_llm or deps.llm).invoke(messages)
     ai_message = (
         response if isinstance(response, AIMessage) else AIMessage(content=str(response.content))
     )
@@ -728,6 +734,16 @@ async def run_graph(
         correlation_id=correlation_id,
         max_turns=max_turns,
     )
+
+    # Bind the tool catalogue to the LLM so real models can emit structured
+    # ``tool_calls``. MockLLM emits tool_calls directly via intent matching and
+    # has no meaningful ``bind_tools`` override, so we skip binding for it to
+    # keep the mock path identical to the pre-change behaviour.
+    is_mock = "mock" in getattr(llm, "_llm_type", "") or not hasattr(llm, "bind_tools")
+    if not is_mock:
+        ctx = _tool_context(deps)
+        tools = build_tools(ctx)
+        deps.bound_llm = cast("BaseChatModel", llm.bind_tools(tools))
 
     compiled = build_graph(deps, checkpointer=cp)
 
