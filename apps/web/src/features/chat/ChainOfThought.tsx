@@ -35,11 +35,10 @@ export function ChainOfThought({
 
   return (
     <motion.div
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height: 'auto' }}
-      exit={{ opacity: 0, height: 0 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={{ duration: 0.2 }}
-      className="mb-2 overflow-hidden"
+      className="mb-2"
     >
       <button
         type="button"
@@ -68,7 +67,13 @@ export function ChainOfThought({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.15 }}
+            // While reasoning streams in, snap height to content instantly
+            // (duration 0). Animating `height: 'auto'` with `overflow: hidden`
+            // while tokens arrive clips the growing text and makes the panel
+            // appear to "render only when finished" — the height animation
+            // can't keep up with per-token growth. Animate only on the
+            // collapse/expand transition (when not streaming).
+            transition={{ duration: isStreaming ? 0 : 0.15 }}
             className="overflow-hidden"
           >
             <div className="border-l-2 border-indigo-200 px-3 py-2 dark:border-indigo-800">

@@ -29,12 +29,13 @@ from collections.abc import AsyncIterator
 from typing import cast
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from langchain_core.language_models.chat_models import BaseChatModel
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
 from agent.auth import _HeaderLike, require_user
-from agent.config import Settings, settings
+from agent.config import ALLOWED_MODELS, Settings, settings
 from agent.graph import run_graph
 from agent.llm import MockLLM, build_llm
 from agent.sse_emitter import SSEEventEmitter
@@ -42,12 +43,32 @@ from agent.task_service import SupabaseTaskService, TaskService
 
 app = FastAPI(title="Tusk Agent", version="0.1.0")
 
+# CORS — allow the local Vite dev server (and any configured origin) to call
+# the agent directly. In production the edge function proxies requests so
+# CORS doesn't apply; this is only for local dev.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        *(settings.agent_cors_origins.split(",") if settings.agent_cors_origins else []),
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 class AgentRunRequest(BaseModel):
-    """Body of ``POST /agent/run`` — mirrors the TS ``AgentRunRequest``."""
+    """Body of ``POST /agent/run`` — mirrors the TS ``AgentRunRequest``.
+
+    ``model`` optionally overrides the configured default LLM for this request.
+    It is validated against ``ALLOWED_MODELS`` in ``_build_llm`` before use.
+    """
 
     conversationId: str
     message: str
+    model: str | None = None
 
 
 def _build_service(s: Settings) -> TaskService:
@@ -61,10 +82,17 @@ def _build_service(s: Settings) -> TaskService:
     return SupabaseTaskService(admin)
 
 
-def _build_llm(s: Settings) -> BaseChatModel:
-    """Construct the LLM: OpenRouter when configured, else the offline MockLLM."""
+def _build_llm(s: Settings, model: str | None = None) -> BaseChatModel:
+    """Construct the LLM: OpenRouter when configured, else the offline MockLLM.
+
+    ``model`` overrides the configured default for this request only. It is
+    validated against ``ALLOWED_MODELS``; anything not on the allowlist is
+    ignored and the configured default is used instead (defense-in-depth so a
+    malformed or hostile client can't point the agent at an arbitrary model).
+    """
     if s.openrouter_api_key:
-        return build_llm(s)
+        chosen = model if model and model in ALLOWED_MODELS else None
+        return build_llm(s, chosen)
     return MockLLM()
 
 
@@ -89,7 +117,7 @@ async def agent_run(
 ) -> EventSourceResponse:
     """Run one agent dispatch and stream SSE events back to the client."""
     service = _build_service(settings)
-    llm = _build_llm(settings)
+    llm = _build_llm(settings, req.model)
 
     async def event_gen() -> AsyncIterator[bytes]:
         # Bridge between the emitter's synchronous ``send`` callback and the

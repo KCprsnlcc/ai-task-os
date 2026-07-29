@@ -327,10 +327,16 @@ def build_mock_llm() -> MockLLM:
     return MockLLM()
 
 
-def build_llm(s: Settings) -> ChatOpenAI:
-    """Return a ``ChatOpenAI`` configured for OpenRouter using app settings."""
+def build_llm(s: Settings, model: str | None = None) -> ChatOpenAI:
+    """Return a ``ChatOpenAI`` configured for OpenRouter using app settings.
+
+    ``model`` overrides the configured default for this request only. The
+    caller (``main._build_llm``) is responsible for validating ``model``
+    against ``ALLOWED_MODELS`` before passing it here; an unvalidated value
+    would still be sent to OpenRouter as-is.
+    """
     return ChatOpenAI(
-        model=s.openrouter_model,
+        model=model or s.openrouter_model,
         base_url=s.openrouter_base_url,
         api_key=SecretStr(s.openrouter_api_key),
         streaming=True,

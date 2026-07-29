@@ -22,7 +22,7 @@ export function useAgent() {
   const abortRef = useRef<AbortController | null>(null);
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, model?: string) => {
       if (!activeConversationId) {
         toast.error('No active conversation', 'Create or select a conversation first.');
         return;
@@ -50,6 +50,7 @@ export function useAgent() {
         const result = await runAgentStream({
           conversationId: activeConversationId,
           message: trimmed,
+          model,
           signal: controller.signal,
           onEvent: (e) => {
             agent.applyEvent(e);

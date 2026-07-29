@@ -39,6 +39,7 @@ it to completion via ``astream``.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 import re
@@ -248,12 +249,13 @@ async def _think_node(deps: GraphDeps, state: AgentState) -> dict[str, Any]:
     """Chain-of-thought reasoning step — runs before ``call_model`` each turn.
 
     Produces a brief reasoning about the current state and what the agent
-    plans to do next, then emits it as a ``thinking`` SSE event. This gives
-    the user visibility into the agent's decision process.
+    plans to do next, then streams it as ``thinking`` SSE events word-by-word
+    so the UI renders the reasoning in real time (like watching someone type).
 
     For the MockLLM, reasoning is generated deterministically from the user
-    text and conversation state. For real LLMs, a lightweight reasoning prompt
-    is sent to the model asking it to think step-by-step before acting.
+    text and conversation state, then chunked into word-level deltas with
+    small delays to simulate streaming. For real LLMs, ``astream`` is used
+    to get true token-by-token streaming from the model.
 
     This node does NOT affect the agentic loop logic — it only enriches the
     SSE stream with reasoning. The ``call_model`` node runs immediately after.
@@ -263,28 +265,34 @@ async def _think_node(deps: GraphDeps, state: AgentState) -> dict[str, Any]:
     had_tools = turns > 0
     prev_thinking = state.get("thinking", "")
 
-    reasoning = _generate_reasoning(deps, user_text, had_tools, state)
+    reasoning_text = await _stream_reasoning(deps, user_text, had_tools, state)
 
-    if reasoning:
-        deps.emitter.emit_thinking(reasoning)
-
-    return {"thinking": prev_thinking + reasoning}
+    return {"thinking": prev_thinking + reasoning_text}
 
 
-def _generate_reasoning(deps: GraphDeps, user_text: str, had_tools: bool, state: AgentState) -> str:
-    """Produce chain-of-thought reasoning text.
+async def _stream_reasoning(
+    deps: GraphDeps, user_text: str, had_tools: bool, state: AgentState
+) -> str:
+    """Stream reasoning word-by-word, emitting ``thinking`` SSE events as we go.
 
-    For the MockLLM, this is deterministic canned reasoning matching the
-    intent. For real LLMs (ChatOpenAI), we ask the model for a brief
-    step-by-step reasoning before it acts.
+    Returns the full reasoning text after streaming is complete.
     """
     llm = deps.llm
-    # Check if it's a MockLLM — use deterministic reasoning.
-    if getattr(llm, "_llm_type", "") == "mock" or not hasattr(llm, "astream"):
-        return _mock_reasoning(user_text, had_tools, state)
+    is_mock = getattr(llm, "_llm_type", "") == "mock" or not hasattr(llm, "astream")
 
-    # Real LLM: ask for brief reasoning. This is a separate lightweight call
-    # that doesn't produce tool calls — just reasoning text.
+    if is_mock:
+        # Deterministic reasoning — chunk into word-level deltas with delays.
+        full = _mock_reasoning(user_text, had_tools, state)
+        if not full:
+            return ""
+        # Split into word-level chunks, preserving spaces.
+        chunks = _split_into_chunks(full)
+        for chunk in chunks:
+            deps.emitter.emit_thinking(chunk)
+            await asyncio.sleep(0.02)  # 20ms per chunk — visible but fast
+        return full
+
+    # Real LLM — use astream for true token-by-token streaming.
     import warnings
 
     with warnings.catch_warnings():
@@ -300,11 +308,35 @@ def _generate_reasoning(deps: GraphDeps, user_text: str, had_tools: bool, state:
                 )
             )
             human = HumanMessage(content=user_text)
-            response = llm.invoke([system, human])
-            content = response.content if isinstance(response.content, str) else ""
-            return content.strip()
+            full_text = ""
+            async for chunk in llm.astream([system, human]):
+                delta = chunk.content if isinstance(chunk.content, str) else ""
+                if delta:
+                    deps.emitter.emit_thinking(delta)
+                    full_text += delta
+            return full_text.strip()
         except Exception:
             return ""
+
+
+def _split_into_chunks(text: str, words_per_chunk: int = 2) -> list[str]:
+    """Split text into small chunks for simulated streaming.
+
+    Groups ``words_per_chunk`` words together (preserving trailing spaces) so
+    each SSE delta is a natural reading unit rather than a single character.
+    """
+    parts: list[str] = []
+    words = text.split(" ")
+    i = 0
+    while i < len(words):
+        group = words[i : i + words_per_chunk]
+        chunk = " ".join(group)
+        # Add trailing space if this isn't the last group.
+        if i + words_per_chunk < len(words):
+            chunk += " "
+        parts.append(chunk)
+        i += words_per_chunk
+    return parts
 
 
 def _mock_reasoning(user_text: str, had_tools: bool, state: AgentState) -> str:
