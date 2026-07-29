@@ -21,11 +21,18 @@ export interface ChatMessage {
 
 export type AgentStatus = 'idle' | 'thinking' | 'executing' | 'streaming' | 'error';
 
+export interface Suggestions {
+  mode: 'single' | 'multi';
+  items: string[];
+}
+
 interface AgentState {
   messages: ChatMessage[];
   status: AgentStatus;
   streamingText: string;
   abort: AbortController | null;
+  suggestions: Suggestions | null;
+  selectedSuggestions: string[];
 
   // lifecycle
   reset: () => void;
@@ -40,6 +47,9 @@ interface AgentState {
   finalizeAssistant: (id: string, content: string) => void;
   setStatus: (s: AgentStatus) => void;
   setAbort: (a: AbortController | null) => void;
+  setSuggestions: (s: Suggestions | null) => void;
+  toggleSuggestion: (text: string) => void;
+  clearSuggestions: () => void;
   applyEvent: (e: StreamingEvent) => void;
 }
 
@@ -48,9 +58,11 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   status: 'idle',
   streamingText: '',
   abort: null,
+  suggestions: null,
+  selectedSuggestions: [],
 
-  reset: () => set({ messages: [], status: 'idle', streamingText: '' }),
-  loadMessages: (msgs) => set({ messages: msgs }),
+  reset: () => set({ messages: [], status: 'idle', streamingText: '', suggestions: null, selectedSuggestions: [] }),
+  loadMessages: (msgs) => set({ messages: msgs, suggestions: null, selectedSuggestions: [] }),
   pushUser: (content) => set((s) => ({ messages: [...s.messages, { id: uid('m'), role: 'user', content }] })),
 
   beginAssistant: () => {
@@ -99,10 +111,23 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       messages: s.messages.map((m) => (m.id === id ? { ...m, content, streaming: false } : m)),
       status: 'idle',
       streamingText: '',
+      suggestions: null,
+      selectedSuggestions: [],
     })),
 
   setStatus: (status) => set({ status }),
   setAbort: (a) => set({ abort: a }),
+
+  setSuggestions: (s) => set({ suggestions: s, selectedSuggestions: [] }),
+
+  toggleSuggestion: (text) =>
+    set((s) => {
+      const sel = s.selectedSuggestions;
+      const next = sel.includes(text) ? sel.filter((t) => t !== text) : [...sel, text];
+      return { selectedSuggestions: next };
+    }),
+
+  clearSuggestions: () => set({ suggestions: null, selectedSuggestions: [] }),
 
   applyEvent: (e) => {
     const state = get();
@@ -142,6 +167,9 @@ export const useAgentStore = create<AgentState>((set, get) => ({
         break;
       case 'done':
         // Final content handled by finalizeAssistant via the runner.
+        break;
+      case 'suggestions':
+        state.setSuggestions({ mode: e.mode, items: e.items });
         break;
     }
   },
