@@ -337,9 +337,9 @@ class SupabaseTaskService:
             "estimated_minutes": input.estimatedMinutes,
             "order": input.order,
         }
-        res = self._admin.table("tasks").insert(payload).select("*").single().execute()
+        res = self._admin.table("tasks").insert(payload).select("*").execute()
         self._raise_if_error(res)
-        task = _to_task(cast(dict[str, Any], res.data))
+        task = _to_task(cast(dict[str, Any], res.data[0]))
         if input.labels:
             await self._sync_labels(userId, task.id, input.labels)
             task.labels = list(input.labels)
@@ -354,7 +354,7 @@ class SupabaseTaskService:
             .maybe_single()
             .execute()
         )
-        if not res.data:
+        if res is None or not res.data:
             return None
         task = _to_task(cast(dict[str, Any], res.data))
         label_map = await self._hydrate_labels(userId, [task.id])
@@ -405,42 +405,39 @@ class SupabaseTaskService:
     async def update_task(self, userId: str, input: TaskUpdateInput | dict[str, Any]) -> Task:
         if isinstance(input, dict):
             input = TaskUpdateInput(**input)
+        # Use exclude_unset so explicitly-set None clears nullable columns
+        # (e.g. uncomplete_task sets completedAt=None). Mirrors the stub service.
+        field_map = {
+            "title": "title",
+            "description": "description",
+            "notes": "notes",
+            "priority": "priority",
+            "status": "status",
+            "categoryId": "category_id",
+            "dueDate": "due_date",
+            "reminderAt": "reminder_at",
+            "estimatedMinutes": "estimated_minutes",
+            "completedAt": "completed_at",
+            "archivedAt": "archived_at",
+            "order": "order",
+        }
         update: dict[str, Any] = {"updated_at": _now_iso()}
-        if input.title is not None:
-            update["title"] = input.title
-        if input.description is not None:
-            update["description"] = input.description
-        if input.notes is not None:
-            update["notes"] = input.notes
-        if input.priority is not None:
-            update["priority"] = input.priority.value
-        if input.status is not None:
-            update["status"] = input.status.value
-        if input.categoryId is not None:
-            update["category_id"] = input.categoryId
-        if input.dueDate is not None:
-            update["due_date"] = input.dueDate
-        if input.reminderAt is not None:
-            update["reminder_at"] = input.reminderAt
-        if input.estimatedMinutes is not None:
-            update["estimated_minutes"] = input.estimatedMinutes
-        if input.completedAt is not None:
-            update["completed_at"] = input.completedAt
-        if input.archivedAt is not None:
-            update["archived_at"] = input.archivedAt
-        if input.order is not None:
-            update["order"] = input.order
+        for camel, snake in field_map.items():
+            if camel in input.model_fields_set:
+                val = getattr(input, camel)
+                if camel in ("priority", "status") and val is not None:
+                    val = val.value
+                update[snake] = val
         res = (
             self._admin.table("tasks")
             .update(update)
             .eq("id", input.id)
             .eq("user_id", userId)
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        task = _to_task(cast(dict[str, Any], res.data))
+        task = _to_task(cast(dict[str, Any], res.data[0]))
         if input.labels is not None:
             await self._sync_labels(userId, task.id, input.labels)
             task.labels = list(input.labels)
@@ -612,11 +609,10 @@ class SupabaseTaskService:
             self._admin.table("categories")
             .insert({"user_id": userId, "name": input["name"], "color": input.get("color")})
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_category(cast(dict[str, Any], res.data))
+        return _to_category(cast(dict[str, Any], res.data[0]))
 
     async def update_category(self, userId: str, id: str, patch: dict[str, Any]) -> Category:
         update: dict[str, Any] = {"updated_at": _now_iso()}
@@ -630,11 +626,10 @@ class SupabaseTaskService:
             .eq("id", id)
             .eq("user_id", userId)
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_category(cast(dict[str, Any], res.data))
+        return _to_category(cast(dict[str, Any], res.data[0]))
 
     async def delete_category(self, userId: str, id: str) -> None:
         res = self._admin.table("categories").delete().eq("id", id).eq("user_id", userId).execute()
@@ -645,11 +640,10 @@ class SupabaseTaskService:
             self._admin.table("labels")
             .insert({"user_id": userId, "name": input["name"], "color": input.get("color")})
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_label(cast(dict[str, Any], res.data))
+        return _to_label(cast(dict[str, Any], res.data[0]))
 
     async def update_label(self, userId: str, id: str, patch: dict[str, Any]) -> Label:
         # NOTE: The labels table has no updated_at column (unlike categories),
@@ -667,11 +661,10 @@ class SupabaseTaskService:
             .eq("id", id)
             .eq("user_id", userId)
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_label(cast(dict[str, Any], res.data))
+        return _to_label(cast(dict[str, Any], res.data[0]))
 
     async def delete_label(self, userId: str, id: str) -> None:
         res = self._admin.table("labels").delete().eq("id", id).eq("user_id", userId).execute()
@@ -734,11 +727,10 @@ class SupabaseTaskService:
             self._admin.table("conversations")
             .insert({"user_id": userId, "title": title})
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_conversation(cast(dict[str, Any], res.data))
+        return _to_conversation(cast(dict[str, Any], res.data[0]))
 
     async def list_conversations(self, userId: str) -> list[Conversation]:
         res = (
@@ -760,7 +752,7 @@ class SupabaseTaskService:
             .maybe_single()
             .execute()
         )
-        if not res.data:
+        if res is None or not res.data:
             return None
         return _to_conversation(cast(dict[str, Any], res.data))
 
@@ -778,11 +770,10 @@ class SupabaseTaskService:
             .eq("id", id)
             .eq("user_id", userId)
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_conversation(cast(dict[str, Any], res.data))
+        return _to_conversation(cast(dict[str, Any], res.data[0]))
 
     async def delete_conversation(self, userId: str, id: str) -> None:
         res = (
@@ -815,11 +806,10 @@ class SupabaseTaskService:
                 }
             )
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_message(cast(dict[str, Any], res.data))
+        return _to_message(cast(dict[str, Any], res.data[0]))
 
     # ─── Observability ───────────────────────────────────────────────────────
 
@@ -844,11 +834,10 @@ class SupabaseTaskService:
                 }
             )
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_tool_call(cast(dict[str, Any], res.data))
+        return _to_tool_call(cast(dict[str, Any], res.data[0]))
 
     async def record_execution_log(self, userId: str, log: dict[str, Any]) -> ExecutionLog:
         res = (
@@ -903,11 +892,10 @@ class SupabaseTaskService:
                 }
             )
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_notification(cast(dict[str, Any], res.data))
+        return _to_notification(cast(dict[str, Any], res.data[0]))
 
     async def mark_notification_read(self, userId: str, id: str, read: bool) -> Notification:
         res = (
@@ -916,11 +904,10 @@ class SupabaseTaskService:
             .eq("id", id)
             .eq("user_id", userId)
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_notification(cast(dict[str, Any], res.data))
+        return _to_notification(cast(dict[str, Any], res.data[0]))
 
     async def delete_notification(self, userId: str, id: str) -> None:
         res = (
@@ -943,11 +930,10 @@ class SupabaseTaskService:
                 }
             )
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_activity_log(cast(dict[str, Any], res.data))
+        return _to_activity_log(cast(dict[str, Any], res.data[0]))
 
     async def list_activity_logs(self, userId: str, limit: int = 50) -> list[ActivityLog]:
         res = (
@@ -997,7 +983,7 @@ class SupabaseTaskService:
             .maybe_single()
             .execute()
         )
-        if res.data:
+        if res is not None and res.data:
             return _to_preferences(cast(dict[str, Any], res.data), userId)
         # Lazy-create defaults.
         self._admin.table("user_preferences").insert({"user_id": userId}).execute()
@@ -1023,11 +1009,10 @@ class SupabaseTaskService:
             self._admin.table("user_preferences")
             .upsert({"user_id": userId, **update})
             .select("*")
-            .single()
             .execute()
         )
         self._raise_if_error(res)
-        return _to_preferences(cast(dict[str, Any], res.data), userId)
+        return _to_preferences(cast(dict[str, Any], res.data[0]), userId)
 
     # ─── Label join helpers ──────────────────────────────────────────────────
 
@@ -1073,18 +1058,17 @@ class SupabaseTaskService:
                 .maybe_single()
                 .execute()
             )
-            if existing.data:
+            if existing is not None and existing.data:
                 label_ids.append(cast(dict[str, Any], existing.data)["id"])
             else:
                 created = (
                     self._admin.table("labels")
                     .insert({"user_id": userId, "name": name})
                     .select("*")
-                    .single()
                     .execute()
                 )
                 if created.data:
-                    label_ids.append(cast(dict[str, Any], created.data)["id"])
+                    label_ids.append(cast(dict[str, Any], created.data[0])["id"])
         self._admin.table("task_labels").delete().eq("task_id", task_id).execute()
         if label_ids:
             self._admin.table("task_labels").insert(

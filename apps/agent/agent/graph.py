@@ -955,7 +955,14 @@ async def run_graph(
 
 
 class _LocalNoopSummariser:
-    """No-op summariser used when compaction triggers without a real one wired."""
+    """Default summariser mirroring the TS ``Agent`` default.
 
-    async def summarise(self, messages: list[Message]) -> str:  # noqa: ARG002
-        return "(earlier conversation elided)"
+    Preserves prior conversation content (role + truncated content per
+    message) rather than eliding it, so the model retains AI/user history
+    after compaction. The TS ``Agent`` constructor uses the same shape; this
+    keeps the Python agent's long-context behaviour at parity.
+    """
+
+    async def summarise(self, messages: list[Message]) -> str:
+        lines = [f"{m.role}: {m.content[:200]}" for m in messages]
+        return f"Summary of {len(messages)} earlier messages:\n" + "\n".join(lines)

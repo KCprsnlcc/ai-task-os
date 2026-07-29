@@ -8,10 +8,11 @@ mirror them 1:1 including defaults, optional/nullable fields, and the
 
 from __future__ import annotations
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class _DomainEnum(StrEnum):
@@ -80,6 +81,22 @@ class NotificationKind(_DomainEnum):
 _HEX = r"^#[0-9a-fA-F]{6}$"
 
 
+def _validate_iso_datetime(v: str | None) -> str | None:
+    """Reject malformed date strings (e.g. "Nov 29" missing a year).
+
+    Mirrors the TS ``IsoDateTimeSchema`` refine: a non-null value must parse
+    as a real ISO 8601 date-time so the LLM cannot store dates that render as
+    wildly overdue in the UI.
+    """
+    if v is None or v == "":
+        return v
+    try:
+        datetime.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("Expected an ISO 8601 date-time string") from exc
+    return v
+
+
 class Category(BaseModel):
     id: str
     userId: str
@@ -112,6 +129,10 @@ class TaskBase(BaseModel):
     archivedAt: str | None = None
     order: int = 0
 
+    _validate_due_date = field_validator("dueDate", "reminderAt", mode="before")(
+        _validate_iso_datetime
+    )
+
 
 class Task(TaskBase):
     id: str
@@ -140,6 +161,10 @@ class TaskCreateInput(BaseModel):
     estimatedMinutes: int | None = Field(default=None, ge=0, le=100000)
     order: int = 0
 
+    _validate_due_date = field_validator("dueDate", "reminderAt", mode="before")(
+        _validate_iso_datetime
+    )
+
 
 class TaskUpdateInput(BaseModel):
     """TaskBase.partial().extend({ id }) — all TaskBase fields optional, id required.
@@ -162,6 +187,10 @@ class TaskUpdateInput(BaseModel):
     completedAt: str | None = None
     archivedAt: str | None = None
     order: int | None = None
+
+    _validate_due_date = field_validator("dueDate", "reminderAt", mode="before")(
+        _validate_iso_datetime
+    )
 
 
 class Conversation(BaseModel):

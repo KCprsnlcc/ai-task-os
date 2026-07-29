@@ -34,7 +34,7 @@ class UpdateTaskInput(BaseModel):
 
 
 async def _execute(args: UpdateTaskInput, ctx: ToolContext) -> dict[str, Any]:
-    task = await ctx.service.update_task(ctx.user_id, args.model_dump())
+    task = await ctx.service.update_task(ctx.user_id, args.model_dump(exclude_unset=True))
     return {"task": task.model_dump(), "updated": True}
 
 

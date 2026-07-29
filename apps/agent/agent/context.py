@@ -16,6 +16,7 @@ instances by ``MemoryManager.snapshot``) is appended verbatim.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 
 from langchain_core.messages import BaseMessage, SystemMessage
 
@@ -56,10 +57,15 @@ class ContextBuilder:
     def _render_application_context(self, snapshot: MemorySnapshot) -> str:
         """Render the application-state context block.
 
-        Mirrors ``renderApplicationContext``: current screen, active filters
-        (JSON), selected task id, and the 5 most recent tool calls.
+        Mirrors ``renderApplicationContext``: current date, current screen,
+        active filters (JSON), selected task id, and the 5 most recent tool
+        calls. The current date is injected so the model can resolve relative
+        dates ("tomorrow", "Nov 29") into the correct ISO 8601 year, as
+        instructed by system prompt rule #2.
         """
         lines: list[str] = []
+        now = datetime.now(UTC)
+        lines.append(f"Current date: {now.isoformat()} (UTC)")
         lines.append(f"Current screen: {snapshot.application.currentScreen}")
         if snapshot.application.currentFilters:
             lines.append(
