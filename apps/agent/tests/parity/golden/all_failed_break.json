@@ -1,0 +1,12 @@
+{
+  "input": "complete a missing task",
+  "events": [
+    "data: {\"type\":\"paused\",\"reason\":\"tool_calls\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"complete_task\",\"status\":\"validated\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"complete_task\",\"status\":\"executing\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"complete_task\",\"status\":\"failed\",\"message\":\"Task not found: nonexistent\"}\n\n",
+    "data: {\"type\":\"resumed\"}\n\n",
+    "data: {\"type\":\"done\",\"content\":\"\"}\n\n",
+    "data: {\"type\":\"result\",\"assistantText\":\"I ran into 1 problem(s):\\n- complete_task: Task not found: nonexistent\",\"toolCalls\":[{\"id\":\"call_1_0\",\"toolName\":\"complete_task\",\"arguments\":{\"id\":\"nonexistent\"},\"status\":\"failed\",\"error\":\"Task not found: nonexistent\",\"correlationId\":\"corr_1785271651305_2btawl\",\"startedAt\":\"2026-07-28T20:47:31.308Z\",\"finishedAt\":\"2026-07-28T20:47:31.308Z\",\"durationMs\":1,\"retryCount\":1}],\"executionResults\":[{\"ok\":false,\"toolName\":\"complete_task\",\"args\":{\"id\":\"nonexistent\"},\"error\":\"Task not found: nonexistent\",\"durationMs\":1,\"attempts\":2}],\"correlationId\":\"corr_1785271651305_2btawl\",\"turns\":1,\"model\":\"mock/all-failed\",\"promptTokenCount\":6,\"completionTokenCount\":8,\"totalTokenCount\":14,\"estimatedCostUsd\":0.000006}\n\n"
+  ]
+}

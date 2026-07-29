@@ -1,0 +1,8 @@
+{
+  "input": "hello",
+  "events": [
+    "data: {\"type\":\"text\",\"delta\":\"I can only operate your tasks — create, organize, complete, delete, and summarize them. Try \\\"Create a task to finish my proposal tomorrow at 3 PM\\\" or \\\"Delete every completed task\\\".\"}\n\n",
+    "data: {\"type\":\"done\",\"content\":\"I can only operate your tasks — create, organize, complete, delete, and summarize them. Try \\\"Create a task to finish my proposal tomorrow at 3 PM\\\" or \\\"Delete every completed task\\\".\"}\n\n",
+    "data: {\"type\":\"result\",\"assistantText\":\"I can only operate your tasks — create, organize, complete, delete, and summarize them. Try \\\"Create a task to finish my proposal tomorrow at 3 PM\\\" or \\\"Delete every completed task\\\".\",\"toolCalls\":[],\"executionResults\":[],\"correlationId\":\"corr_1785271651235_6uizg9\",\"turns\":1,\"model\":\"mock/gpt-4o-mini\",\"promptTokenCount\":2,\"completionTokenCount\":45,\"totalTokenCount\":47,\"estimatedCostUsd\":0.000027}\n\n"
+  ]
+}

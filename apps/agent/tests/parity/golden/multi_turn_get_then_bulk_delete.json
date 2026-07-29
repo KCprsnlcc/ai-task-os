@@ -1,0 +1,13 @@
+{
+  "input": "Delete every completed task",
+  "events": [
+    "data: {\"type\":\"paused\",\"reason\":\"tool_calls\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"get_tasks\",\"status\":\"validated\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"get_tasks\",\"status\":\"executing\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"get_tasks\",\"status\":\"success\"}\n\n",
+    "data: {\"type\":\"resumed\"}\n\n",
+    "data: {\"type\":\"text\",\"delta\":\"Done. Let me know what else you need.\"}\n\n",
+    "data: {\"type\":\"done\",\"content\":\"Done. Let me know what else you need.\"}\n\n",
+    "data: {\"type\":\"result\",\"assistantText\":\"Done. Let me know what else you need.\",\"toolCalls\":[{\"id\":\"call_1_0\",\"toolName\":\"get_tasks\",\"arguments\":{\"status\":\"completed\"},\"result\":{\"tasks\":[{\"id\":\"task_3\",\"userId\":\"user_1\",\"title\":\"B\",\"priority\":\"medium\",\"status\":\"completed\",\"categoryId\":null,\"labels\":[],\"dueDate\":null,\"reminderAt\":null,\"completedAt\":\"2026-07-28T20:47:31.273Z\",\"archivedAt\":null,\"order\":1,\"createdAt\":\"2026-07-28T20:47:31.273Z\",\"updatedAt\":\"2026-07-28T20:47:31.273Z\"}],\"count\":1},\"status\":\"success\",\"correlationId\":\"corr_1785271651273_bfsu9x\",\"startedAt\":\"2026-07-28T20:47:31.276Z\",\"finishedAt\":\"2026-07-28T20:47:31.276Z\",\"durationMs\":1,\"retryCount\":0}],\"executionResults\":[{\"ok\":true,\"toolName\":\"get_tasks\",\"args\":{\"status\":\"completed\"},\"result\":{\"tasks\":[{\"id\":\"task_3\",\"userId\":\"user_1\",\"title\":\"B\",\"priority\":\"medium\",\"status\":\"completed\",\"categoryId\":null,\"labels\":[],\"dueDate\":null,\"reminderAt\":null,\"completedAt\":\"2026-07-28T20:47:31.273Z\",\"archivedAt\":null,\"order\":1,\"createdAt\":\"2026-07-28T20:47:31.273Z\",\"updatedAt\":\"2026-07-28T20:47:31.273Z\"}],\"count\":1},\"durationMs\":1,\"attempts\":1}],\"correlationId\":\"corr_1785271651273_bfsu9x\",\"turns\":2,\"model\":\"mock/gpt-4o-mini\",\"promptTokenCount\":14,\"completionTokenCount\":18,\"totalTokenCount\":32,\"estimatedCostUsd\":0.000013}\n\n"
+  ]
+}
