@@ -94,6 +94,33 @@ export async function runAgentStream(opts: AgentRunOptions): Promise<AgentRunRes
     }
   }
 
+  // Process any remaining buffered data after the stream closes — the final
+  // `result` event might not have a trailing `\n\n` if the stream ended
+  // immediately after it.
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    for (const line of buffer.split('\n')) {
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (!data) continue;
+      try {
+        const evt = JSON.parse(data) as { type: string; [k: string]: unknown };
+        if (evt.type === 'result' && !result) {
+          result = {
+            assistantText: (evt.assistantText as string) ?? '',
+            toolCalls: (evt.toolCalls as unknown[]) ?? [],
+            executionResults: (evt.executionResults as unknown[]) ?? [],
+            correlationId: (evt.correlationId as string) ?? '',
+            turns: (evt.turns as number) ?? 0,
+            model: (evt.model as string) ?? '',
+          };
+        }
+      } catch {
+        /* skip malformed */
+      }
+    }
+  }
+
   if (!result) {
     result = { assistantText: '', toolCalls: [], executionResults: [], correlationId: '', turns: 0, model: '' };
   }
