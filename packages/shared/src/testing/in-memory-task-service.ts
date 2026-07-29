@@ -108,6 +108,15 @@ export class InMemoryTaskService implements TaskService {
     return { ...task };
   }
 
+  async bulkCreate(userId: string, inputs: TaskCreateInput[]): Promise<{ created: number; tasks: Task[] }> {
+    const tasks: Task[] = [];
+    for (const input of inputs) {
+      const task = await this.createTask(userId, input);
+      tasks.push(task);
+    }
+    return { created: tasks.length, tasks };
+  }
+
   async getTask(userId: string, id: string): Promise<Task | null> {
     const s = this.store(userId);
     const t = s.tasks.get(id);

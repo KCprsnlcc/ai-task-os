@@ -42,6 +42,13 @@ export class ContextBuilder {
 
   private renderApplicationContext(snapshot: MemorySnapshot): string {
     const lines: string[] = [];
+    // Inject the current date so the model can resolve relative dates
+    // ("tomorrow", "next Friday", "Nov 29") into the correct ISO 8601 year.
+    // The system prompt rule #2 instructs the model to use this anchor.
+    const now = new Date();
+    lines.push(
+      `Current date: ${now.toISOString()} (local: ${now.toLocaleString()})`,
+    );
     lines.push(`Current screen: ${snapshot.application.currentScreen}`);
     if (Object.keys(snapshot.application.currentFilters).length > 0) {
       lines.push(`Active filters: ${JSON.stringify(snapshot.application.currentFilters)}`);

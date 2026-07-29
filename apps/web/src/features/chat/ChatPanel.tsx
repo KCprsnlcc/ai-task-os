@@ -6,8 +6,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Sparkles, Pin } from 'lucide-react';
-import { useAgentStore } from '@/store/agent-store';
-import { useMessages, useConversations, useUpdateConversation } from '@/hooks/use-tasks';
+import { useAgentStore, type ChatMessage } from '@/store/agent-store';
+import { useMessages, useConversations, useUpdateConversation, useToolCalls } from '@/hooks/use-tasks';
 import { useConversationStore } from '@/store/conversation-store';
 import { MessageItem } from './MessageItem';
 import { Composer } from './Composer';
@@ -24,33 +24,56 @@ export function ChatPanel() {
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const setActiveConversation = useConversationStore((s) => s.setActiveConversation);
   const { data: persisted } = useMessages(activeConversationId);
+  const { data: persistedToolCalls } = useToolCalls(activeConversationId);
   const { data: conversations } = useConversations();
   const updateConv = useUpdateConversation();
   const createConv = useCreateConversation();
   const navigate = useNavigate();
   const bottomRef = useRef<HTMLDivElement>(null);
+  // Track which conversation was last loaded from the DB so we only reload
+  // when the user switches conversations — NOT when a query refetch fires
+  // after an agent run (which would wipe the streamed text).
+  const loadedConvRef = useRef<string | null>(null);
 
   const activeConversation = (conversations ?? []).find((c) => c.id === activeConversationId);
 
-  // When the active conversation changes, load its persisted messages once.
+  // When the active conversation changes (not on refetch), load its persisted
+  // messages + tool calls from the DB. Tool calls are attached to the
+  // assistant message that precedes them so tool cards render on reload.
   useEffect(() => {
-    if (activeConversationId && persisted) {
-      reset();
-      loadMessages(
-        persisted
-          .filter((m) => m.role === 'user' || m.role === 'assistant')
-          .map((m) => ({
-            id: m.id,
-            role: m.role as 'user' | 'assistant',
-            content: m.content,
-            // Tool call details aren't stored on the message row (only IDs);
-            // show text only on reload. Live tool cards appear during streaming.
-            toolCalls: [],
-          })),
-      );
-    }
+    if (!activeConversationId || !persisted) return;
+    // Only reload when switching conversations, not on query refetch.
+    if (loadedConvRef.current === activeConversationId) return;
+    loadedConvRef.current = activeConversationId;
+    reset();
+    const toolCalls = persistedToolCalls ?? [];
+    const remaining = [...toolCalls];
+    const messages = persisted
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .map((m) => {
+        if (m.role !== 'assistant') {
+          return { id: m.id, role: 'user' as const, content: m.content, toolCalls: [] as ChatMessage['toolCalls'] };
+        }
+        const matched: ChatMessage['toolCalls'] = [];
+        if (m.toolCalls.length > 0) {
+          for (const tcId of m.toolCalls) {
+            const idx = remaining.findIndex((tc) => tc.id === tcId);
+            if (idx >= 0) {
+              const tc = remaining.splice(idx, 1)[0]!;
+              matched.push({
+                id: tc.id,
+                toolName: tc.toolName,
+                status: tc.status,
+                message: tc.error ?? (typeof tc.result === 'string' ? tc.result : undefined),
+              });
+            }
+          }
+        }
+        return { id: m.id, role: 'assistant' as const, content: m.content, toolCalls: matched };
+      });
+    loadMessages(messages);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeConversationId, persisted]);
+  }, [activeConversationId, persisted, persistedToolCalls]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -89,7 +112,7 @@ export function ChatPanel() {
         onTogglePin={() => activeConversationId && updateConv.mutate({ id: activeConversationId, pinned: !activeConversation?.pinned })}
         onRename={(title) => activeConversationId && updateConv.mutate({ id: activeConversationId, title })}
       />
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden">
         <div className="mx-auto max-w-3xl pb-4">
           {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-24 text-center">

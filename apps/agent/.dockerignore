@@ -1,0 +1,32 @@
+# Version control
+.git
+.gitignore
+
+# Python caches and virtualenvs
+.venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.mypy_cache
+.pytest_cache
+.ruff_cache
+
+# Tests and dev tooling (not needed in production image)
+tests
+Makefile
+
+# Environment files (secrets must be injected at runtime)
+.env
+.env.*
+!.env.example
+
+# Editor / OS cruft
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Docker artifacts
+Dockerfile
+.dockerignore

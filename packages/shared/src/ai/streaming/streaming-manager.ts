@@ -20,11 +20,13 @@
 
 export type StreamingEvent =
   | { type: 'text'; delta: string }
+  | { type: 'thinking'; delta: string }
   | { type: 'paused'; reason: 'tool_calls' }
   | { type: 'tool'; toolName: string; status: 'validated' | 'executing' | 'success' | 'failed'; message?: string }
   | { type: 'resumed' }
   | { type: 'done'; content: string }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  | { type: 'suggestions'; mode: 'single' | 'multi'; items: string[] };
 
 export class StreamingManager {
   private buffer = '';

@@ -75,6 +75,28 @@ export type Label = z.infer<typeof LabelSchema>;
 
 // ─── Task ────────────────────────────────────────────────────────────────────
 
+/**
+ * ISO 8601 date-time string in LOCAL time (no Z suffix or timezone offset),
+ * or null/undefined. Validates that the value parses as a real date and
+ * strips any UTC suffix so the browser interprets it as local time, not UTC.
+ */
+const IsoDateTimeSchema = z
+  .string()
+  .nullable()
+  .transform((v) => {
+    if (v === null || v === undefined) return v;
+    // Strip trailing "Z" (UTC) or timezone offset (+HH:MM / -HH:MM) so the
+    // browser interprets the stored value as local time.
+    if (v.endsWith('Z')) return v.slice(0, -1);
+    const match = v.match(/[+-]\d{2}:\d{2}$/);
+    if (match) return v.slice(0, match.index);
+    return v;
+  })
+  .refine(
+    (v) => v === null || v === undefined || !Number.isNaN(Date.parse(v)),
+    'Expected an ISO 8601 date-time string',
+  );
+
 export const TaskBaseSchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().max(5000).optional(),
@@ -83,8 +105,8 @@ export const TaskBaseSchema = z.object({
   status: TaskStatusSchema.default('active'),
   categoryId: z.string().nullable().optional(),
   labels: z.array(z.string()).default([]),
-  dueDate: z.string().nullable().optional(),
-  reminderAt: z.string().nullable().optional(),
+  dueDate: IsoDateTimeSchema.optional(),
+  reminderAt: IsoDateTimeSchema.optional(),
   estimatedMinutes: z.number().int().nonnegative().max(100000).optional(),
   completedAt: z.string().nullable().optional(),
   archivedAt: z.string().nullable().optional(),

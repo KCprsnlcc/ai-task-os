@@ -1,0 +1,13 @@
+{
+  "input": "Summarize what I should accomplish this week",
+  "events": [
+    "data: {\"type\":\"paused\",\"reason\":\"tool_calls\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"summarize_tasks\",\"status\":\"validated\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"summarize_tasks\",\"status\":\"executing\"}\n\n",
+    "data: {\"type\":\"tool\",\"toolName\":\"summarize_tasks\",\"status\":\"success\"}\n\n",
+    "data: {\"type\":\"resumed\"}\n\n",
+    "data: {\"type\":\"text\",\"delta\":\"Done. Let me know what else you need.\"}\n\n",
+    "data: {\"type\":\"done\",\"content\":\"Done. Let me know what else you need.\"}\n\n",
+    "data: {\"type\":\"result\",\"assistantText\":\"Done. Let me know what else you need.\",\"toolCalls\":[{\"id\":\"call_1_0\",\"toolName\":\"summarize_tasks\",\"arguments\":{\"scope\":\"this_week\"},\"result\":{\"scope\":\"this_week\",\"total\":0,\"completed\":0,\"active\":0,\"overdue\":0,\"byPriority\":{\"urgent\":0,\"high\":0,\"medium\":0,\"low\":0},\"summary\":\"For this_week: 0 tasks total, 0 active, 0 completed, 0 overdue. Priority breakdown — urgent: 0, high: 0, medium: 0, low: 0.\",\"analytics\":{\"completedToday\":0,\"completedThisWeek\":0,\"completedThisMonth\":0,\"productivityScore\":0,\"streakDays\":0,\"averageCompletionMinutes\":0,\"totalActive\":1,\"totalOverdue\":0}},\"status\":\"success\",\"correlationId\":\"corr_1785271651282_lr15kx\",\"startedAt\":\"2026-07-28T20:47:31.288Z\",\"finishedAt\":\"2026-07-28T20:47:31.288Z\",\"durationMs\":3,\"retryCount\":0}],\"executionResults\":[{\"ok\":true,\"toolName\":\"summarize_tasks\",\"args\":{\"scope\":\"this_week\"},\"result\":{\"scope\":\"this_week\",\"total\":0,\"completed\":0,\"active\":0,\"overdue\":0,\"byPriority\":{\"urgent\":0,\"high\":0,\"medium\":0,\"low\":0},\"summary\":\"For this_week: 0 tasks total, 0 active, 0 completed, 0 overdue. Priority breakdown — urgent: 0, high: 0, medium: 0, low: 0.\",\"analytics\":{\"completedToday\":0,\"completedThisWeek\":0,\"completedThisMonth\":0,\"productivityScore\":0,\"streakDays\":0,\"averageCompletionMinutes\":0,\"totalActive\":1,\"totalOverdue\":0}},\"durationMs\":3,\"attempts\":1}],\"correlationId\":\"corr_1785271651282_lr15kx\",\"turns\":2,\"model\":\"mock/gpt-4o-mini\",\"promptTokenCount\":22,\"completionTokenCount\":18,\"totalTokenCount\":40,\"estimatedCostUsd\":0.000014}\n\n"
+  ]
+}

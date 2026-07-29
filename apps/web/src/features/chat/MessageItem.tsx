@@ -1,21 +1,45 @@
-/** MessageItem — a single chat message (user or assistant) with tool cards. */
+/**
+ * MessageItem — a single chat message (user or assistant) with tool cards.
+ *
+ * Resilience features:
+ *  - The friendly out-of-scope message (sourced from the shared formatter via
+ *    chat-constants) renders as a styled muted card with quick-action chips,
+ *    turning a refusal into an actionable in-product moment.
+ *  - Assistant messages render as GitHub-flavored markdown (code blocks,
+ *    lists, tables, headings) with horizontal-scroll containers for wide
+ *    content so the sidebar and flex layout never break.
+ *  - User messages render as plain pre-wrapped text.
+ *  - Generated responses and tool calls are always fully visible (no
+ *    collapsing) so the user can see everything the agent produced.
+ */
 
 import { motion } from 'framer-motion';
-import { Sparkles, User } from 'lucide-react';
+import { Sparkles, User, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ToolCallCard, type ToolCallData } from './ToolCallCard';
+import { ToolExecutionScreen, type ToolCallData } from './ToolExecutionScreen';
+import { ChainOfThought } from './ChainOfThought';
+import { Markdown } from './Markdown';
+import { SUGGESTIONS, OUT_OF_SCOPE_TEXT } from './chat-constants';
 
 export interface ChatMessageData {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  thinking?: string;
   toolCalls?: ToolCallData[];
   streaming?: boolean;
 }
 
-export function MessageItem({ message, streamingText }: { message: ChatMessageData; streamingText?: string }) {
+export function MessageItem({
+  message,
+  streamingText,
+}: {
+  message: ChatMessageData;
+  streamingText?: string;
+}) {
   const isUser = message.role === 'user';
-  const content = message.streaming ? (streamingText || '') : message.content;
+  const content = message.streaming ? streamingText || '' : message.content;
+  const isOutOfWorkflow = !isUser && content === OUT_OF_SCOPE_TEXT;
 
   return (
     <motion.div
@@ -32,19 +56,81 @@ export function MessageItem({ message, streamingText }: { message: ChatMessageDa
       >
         {isUser ? <User className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
       </div>
-      <div className="min-w-0 flex-1">
-        <p className="mb-1 text-xs font-medium text-muted-foreground">{isUser ? 'You' : 'Assistant'}</p>
-        <div className="text-sm leading-relaxed">
-          {content || (message.streaming ? <span className="inline-block h-4 w-2 animate-blink bg-foreground/70 align-middle" /> : null)}
-        </div>
+      {/* min-w-0 + overflow-x-auto on the body wrapper prevents wide content
+          (code blocks, long URLs, tables) from pushing the flex layout and
+          breaking the sidebar during streaming/generation. */}
+      <div className="min-w-0 flex-1 overflow-x-auto">
+        <p className="mb-1 text-xs font-medium text-muted-foreground">
+          {isUser ? 'You' : 'Assistant'}
+        </p>
+        {!isUser && message.thinking && (
+          <ChainOfThought thinking={message.thinking} isStreaming={message.streaming && !content} />
+        )}
+        {isOutOfWorkflow ? (
+          <OutOfScopeCard />
+        ) : (
+          <MessageBody content={content} streaming={message.streaming} isUser={isUser} />
+        )}
         {message.toolCalls && message.toolCalls.length > 0 && (
-          <div className="mt-2 space-y-1.5">
-            {message.toolCalls.map((tc) => (
-              <ToolCallCard key={tc.id} tc={tc} />
-            ))}
-          </div>
+          <ToolExecutionScreen toolCalls={message.toolCalls} />
         )}
       </div>
     </motion.div>
+  );
+}
+
+/** Renders message text — always fully visible (no collapsing). */
+function MessageBody({
+  content,
+  streaming,
+  isUser,
+}: {
+  content: string;
+  streaming?: boolean;
+  isUser: boolean;
+}) {
+  return (
+    <div className="text-sm leading-relaxed">
+      {isUser ? (
+        <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+          {content ||
+            (streaming ? (
+              <span className="inline-block h-4 w-2 animate-blink bg-foreground/70 align-middle" />
+            ) : null)}
+        </div>
+      ) : (
+        <>
+          {content ? (
+            <Markdown content={content} />
+          ) : streaming ? (
+            <span className="inline-block h-4 w-2 animate-blink bg-foreground/70 align-middle" />
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Styled card shown when the assistant explains the request is out of scope. */
+function OutOfScopeCard() {
+  return (
+    <div className="rounded-lg border border-dashed bg-muted/40 p-3">
+      <div className="flex items-start gap-2">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm leading-relaxed text-muted-foreground">{OUT_OF_SCOPE_TEXT}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {SUGGESTIONS.slice(0, 2).map((s) => (
+              <span
+                key={s}
+                className="rounded-full border bg-background px-2.5 py-1 text-xs text-muted-foreground"
+              >
+                {s}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

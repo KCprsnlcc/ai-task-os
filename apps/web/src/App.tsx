@@ -8,7 +8,6 @@ import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { CommandPalette } from '@/components/layout/CommandPalette';
-import { ExecutionIndicator } from '@/components/layout/ExecutionIndicator';
 import { Toaster } from '@/components/layout/Toaster';
 import { TaskInspector } from '@/features/tasks/TaskInspector';
 import { TaskView } from '@/features/tasks/TaskView';
@@ -64,7 +63,6 @@ function AuthenticatedApp() {
         <TaskInspector />
       </main>
       <CommandPalette />
-      <ExecutionIndicator />
       <Toaster />
     </div>
   );

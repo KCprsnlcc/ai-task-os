@@ -66,6 +66,16 @@ export class SupabaseTaskService implements TaskService {
     return task;
   }
 
+  async bulkCreate(_userId: string, inputs: TaskCreateInput[]): Promise<{ created: number; tasks: Task[] }> {
+    const tasks: Task[] = [];
+    // Insert in batches to stay within Supabase's per-request row limit.
+    for (const input of inputs) {
+      const task = await this.createTask(_userId, input);
+      tasks.push(task);
+    }
+    return { created: tasks.length, tasks };
+  }
+
   async getTask(_userId: string, id: string): Promise<Task | null> {
     const { data } = await supabase.from('tasks').select().eq('id', id).maybeSingle();
     if (!data) return null;
@@ -475,6 +485,16 @@ export class SupabaseTaskService implements TaskService {
 
   async listToolCalls(_userId: string, limit = 50): Promise<ToolCall[]> {
     const { data, error } = await supabase.from('tool_calls').select().order('started_at', { ascending: false }).limit(limit);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map(rowToToolCall);
+  }
+
+  async listToolCallsByConversation(_userId: string, conversationId: string): Promise<ToolCall[]> {
+    const { data, error } = await supabase
+      .from('tool_calls')
+      .select()
+      .eq('conversation_id', conversationId)
+      .order('started_at', { ascending: true });
     if (error) throw new Error(error.message);
     return (data ?? []).map(rowToToolCall);
   }

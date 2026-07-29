@@ -38,3 +38,18 @@ playwright/.cache/
 
 # Vite
 *.local
+
+# Agent / tooling artifacts
+.vercel/
+.worktrees/
+.superpowers/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+.superpowers/

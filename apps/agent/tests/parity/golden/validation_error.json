@@ -1,0 +1,9 @@
+{
+  "input": "create a task with no title",
+  "events": [
+    "data: {\"type\":\"paused\",\"reason\":\"tool_calls\"}\n\n",
+    "data: {\"type\":\"resumed\"}\n\n",
+    "data: {\"type\":\"done\",\"content\":\"\"}\n\n",
+    "data: {\"type\":\"result\",\"assistantText\":\"I ran into 1 problem(s):\\n- create_task: title: String must contain at least 1 character(s)\",\"toolCalls\":[{\"id\":\"call_1_0\",\"toolName\":\"create_task\",\"arguments\":{\"title\":\"\"},\"status\":\"failed\",\"error\":\"title: String must contain at least 1 character(s)\",\"correlationId\":\"corr_1785271651291_tsycl3\",\"startedAt\":\"2026-07-28T20:47:31.296Z\",\"finishedAt\":\"2026-07-28T20:47:31.296Z\",\"durationMs\":1,\"retryCount\":0}],\"executionResults\":[{\"ok\":false,\"toolName\":\"create_task\",\"args\":{\"title\":\"\"},\"error\":\"title: String must contain at least 1 character(s)\",\"durationMs\":1,\"attempts\":0,\"validationErrors\":[\"title: String must contain at least 1 character(s)\"]}],\"correlationId\":\"corr_1785271651291_tsycl3\",\"turns\":1,\"model\":\"mock/validation-error\",\"promptTokenCount\":7,\"completionTokenCount\":8,\"totalTokenCount\":15,\"estimatedCostUsd\":0.000006}\n\n"
+  ]
+}

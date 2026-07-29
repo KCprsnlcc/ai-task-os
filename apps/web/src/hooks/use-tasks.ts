@@ -249,6 +249,7 @@ export function useUpdatePreferences() {
 export const conversationKeys = {
   all: ['conversations'] as const,
   messages: (id: string) => ['conversations', id, 'messages'] as const,
+  toolCalls: (id: string) => ['conversations', id, 'toolCalls'] as const,
 };
 
 export function useConversations() {
@@ -280,6 +281,13 @@ export function useMessages(conversationId: string | null) {
   return useQuery({
     queryKey: conversationKeys.messages(conversationId ?? ''),
     queryFn: () => service.listMessages(USER_ID_PLACEHOLDER, conversationId!),
+    enabled: !!conversationId,
+  });
+}
+export function useToolCalls(conversationId: string | null) {
+  return useQuery({
+    queryKey: conversationKeys.toolCalls(conversationId ?? ''),
+    queryFn: () => service.listToolCallsByConversation(USER_ID_PLACEHOLDER, conversationId!),
     enabled: !!conversationId,
   });
 }

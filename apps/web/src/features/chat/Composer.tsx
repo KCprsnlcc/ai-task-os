@@ -8,11 +8,14 @@
  */
 
 import { useState, useRef, useEffect } from 'react';
-import { Send, Square, Paperclip, Mic, Sparkles, X } from 'lucide-react';
-import { Button, Textarea } from '@/components/ui';
+import { Send, Square, Paperclip, Mic, Sparkles, X, Check } from 'lucide-react';
+import { AI_MODELS, DEFAULT_MODEL } from '@tusk/shared';
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from '@/components/ui';
 import { useAgent } from '@/hooks/use-agent';
 import { toast } from '@/store/notification-store';
+import { useAgentStore } from '@/store/agent-store';
 import { cn } from '@/lib/utils';
+import { SUGGESTIONS, MAX_MESSAGE_LENGTH, MESSAGE_COUNTER_THRESHOLD } from './chat-constants';
 
 // Minimal Web Speech API typing — the standard lib does not ship these.
 // Kept loose (`any`) intentionally; do not expand into a separate .d.ts.
@@ -27,13 +30,6 @@ type SpeechRecognitionLike = {
   onerror: ((event: any) => void) | null;
   onend: ((event: any) => void) | null;
 };
-
-const SUGGESTIONS = [
-  'Create a task to finish my proposal tomorrow at 3 PM',
-  'Delete every completed task',
-  'Show only urgent work',
-  'Summarize what I should accomplish this week',
-];
 
 const TEXT_EXTENSIONS = new Set([
   'txt',
@@ -89,7 +85,15 @@ export function Composer() {
   const [attachments, setAttachments] = useState<File[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [interim, setInterim] = useState('');
+  // Selected OpenRouter model slug. Persisted across sends; defaults to the
+  // shared DEFAULT_MODEL. Passed through useAgent → runAgentStream → the
+  // agent's /agent/run body, where it's validated against ALLOWED_MODELS.
+  const [model, setModel] = useState<string>(DEFAULT_MODEL);
   const { send, stop, status } = useAgent();
+  const suggestions = useAgentStore((s) => s.suggestions);
+  const selectedSuggestions = useAgentStore((s) => s.selectedSuggestions);
+  const toggleSuggestion = useAgentStore((s) => s.toggleSuggestion);
+  const clearSuggestions = useAgentStore((s) => s.clearSuggestions);
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -109,14 +113,34 @@ export function Composer() {
 
   const submit = async () => {
     if (busy) return;
-    const text = value;
+    // In multi mode, prepend any selected suggestion chips to the typed text.
+    const selected = useAgentStore.getState().selectedSuggestions;
+    const typed = value;
+    const combinedTyped = selected.length > 0
+      ? [...selected, typed].filter(Boolean).join(' ')
+      : typed;
+    if (combinedTyped.length > MAX_MESSAGE_LENGTH) {
+      toast.error('Message too long', `Keep it under ${MAX_MESSAGE_LENGTH} characters.`);
+      return;
+    }
     const files = attachments;
-    const combined = await buildMessageWithAttachments(text, files);
-    send(combined);
+    const combined = await buildMessageWithAttachments(combinedTyped, files);
+    if (combined.length > MAX_MESSAGE_LENGTH) {
+      toast.error(
+        'Message too long',
+        `Attachments push the message over ${MAX_MESSAGE_LENGTH} characters. Trim or remove some.`,
+      );
+      return;
+    }
+    send(combined, model);
     setValue('');
     setAttachments([]);
     setInterim('');
+    clearSuggestions();
   };
+
+  const overLimit = value.length > MAX_MESSAGE_LENGTH;
+  const showCounter = value.length > MESSAGE_COUNTER_THRESHOLD;
 
   const pickFiles = () => fileInputRef.current?.click();
 
@@ -186,19 +210,85 @@ export function Composer() {
   return (
     <div className="border-t bg-background px-4 pb-4 pt-3">
       <div className="mx-auto max-w-3xl">
+        {/* AI-generated suggestion chips (ephemeral) take priority over the
+            static SUGGESTIONS fallback when present. Single mode = click sends
+            immediately; multi mode = toggle + Enter sends combined text. */}
         {value.trim().length === 0 && !busy && attachments.length === 0 && (
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            {SUGGESTIONS.map((s) => (
-              <button
-                key={s}
-                onClick={() => setValue(s)}
-                className="rounded-full border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                {s}
-              </button>
-            ))}
+          <div className="mb-2">
+            {suggestions ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {suggestions.items.map((s) => {
+                  const selected = selectedSuggestions.includes(s);
+                  if (suggestions.mode === 'single') {
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => send(s, model)}
+                        className="group inline-flex items-center gap-1 rounded-full border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                      >
+                        <span>{s}</span>
+                        <Send className="h-3 w-3 opacity-50 transition-opacity group-hover:opacity-100" />
+                      </button>
+                    );
+                  }
+                  return (
+                    <button
+                      key={s}
+                      onClick={() => toggleSuggestion(s)}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors',
+                        selected
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'bg-muted/40 text-muted-foreground hover:bg-accent hover:text-foreground',
+                      )}
+                    >
+                      {selected && <Check className="h-3 w-3" />}
+                      <span>{s}</span>
+                    </button>
+                  );
+                })}
+                <button
+                  onClick={clearSuggestions}
+                  className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  aria-label="Dismiss suggestions"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setValue(s)}
+                    className="rounded-full border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
+
+        {/* Model switcher — locked while a run is in flight (busy) so the
+            chosen model can't change mid-stream. The selected slug is sent
+            on the next /agent/run and validated server-side. */}
+        <div className="mb-2 flex items-center gap-2">
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <Select value={model} onValueChange={setModel} disabled={busy}>
+            <SelectTrigger className="h-7 w-auto gap-1 border-none bg-muted/40 px-2 py-0 text-xs shadow-none focus:ring-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {AI_MODELS.map((m) => (
+                <SelectItem key={m.id} value={m.id} className="text-xs">
+                  {m.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         {attachments.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
@@ -260,12 +350,14 @@ export function Composer() {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                submit();
+                if (!overLimit) submit();
               }
             }}
             placeholder="Message the AI… it can create, complete, delete, and organize your tasks."
             rows={1}
-            className={cn('min-h-[40px] flex-1 resize-none border-0 bg-transparent px-1 shadow-none focus-visible:ring-0')}
+            className={cn(
+              'min-h-[40px] flex-1 resize-none border-0 bg-transparent px-1 shadow-none focus-visible:ring-0',
+            )}
           />
           <Button
             variant="ghost"
@@ -281,7 +373,13 @@ export function Composer() {
             )}
           </Button>
           {busy ? (
-            <Button variant="destructive" size="icon" className="h-8 w-8 shrink-0" onClick={stop} aria-label="Stop">
+            <Button
+              variant="destructive"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              onClick={stop}
+              aria-label="Stop"
+            >
               <Square className="h-4 w-4" />
             </Button>
           ) : (
@@ -289,7 +387,7 @@ export function Composer() {
               size="icon"
               className="h-8 w-8 shrink-0"
               onClick={submit}
-              disabled={!value.trim() && attachments.length === 0}
+              disabled={(!value.trim() && attachments.length === 0) || overLimit}
               aria-label="Send"
             >
               <Send className="h-4 w-4" />
@@ -297,14 +395,23 @@ export function Composer() {
           )}
         </div>
 
+        {showCounter && (
+          <div className="mt-1 flex justify-end text-[11px]">
+            <span
+              className={cn(overLimit ? 'font-medium text-destructive' : 'text-muted-foreground')}
+            >
+              {value.length} / {MAX_MESSAGE_LENGTH}
+            </span>
+          </div>
+        )}
+
         {isRecording && interim && (
-          <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
-            Listening: {interim}
-          </p>
+          <p className="mt-1.5 truncate text-[11px] text-muted-foreground">Listening: {interim}</p>
         )}
 
         <p className="mt-1.5 flex items-center justify-center gap-1 text-center text-[11px] text-muted-foreground">
-          <Sparkles className="h-3 w-3" /> The AI operates your tasks autonomously via tools. Press Enter to send.
+          <Sparkles className="h-3 w-3" /> The AI operates your tasks autonomously via tools. Press
+          Enter to send.
         </p>
       </div>
     </div>
