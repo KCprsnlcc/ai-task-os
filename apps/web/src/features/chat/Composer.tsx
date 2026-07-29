@@ -8,11 +8,12 @@
  */
 
 import { useState, useRef, useEffect } from 'react';
-import { Send, Square, Paperclip, Mic, Sparkles, X } from 'lucide-react';
+import { Send, Square, Paperclip, Mic, Sparkles, X, Check } from 'lucide-react';
 import { AI_MODELS, DEFAULT_MODEL } from '@tusk/shared';
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from '@/components/ui';
 import { useAgent } from '@/hooks/use-agent';
 import { toast } from '@/store/notification-store';
+import { useAgentStore } from '@/store/agent-store';
 import { cn } from '@/lib/utils';
 import { SUGGESTIONS, MAX_MESSAGE_LENGTH, MESSAGE_COUNTER_THRESHOLD } from './chat-constants';
 
@@ -89,6 +90,10 @@ export function Composer() {
   // agent's /agent/run body, where it's validated against ALLOWED_MODELS.
   const [model, setModel] = useState<string>(DEFAULT_MODEL);
   const { send, stop, status } = useAgent();
+  const suggestions = useAgentStore((s) => s.suggestions);
+  const selectedSuggestions = useAgentStore((s) => s.selectedSuggestions);
+  const toggleSuggestion = useAgentStore((s) => s.toggleSuggestion);
+  const clearSuggestions = useAgentStore((s) => s.clearSuggestions);
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -108,13 +113,18 @@ export function Composer() {
 
   const submit = async () => {
     if (busy) return;
-    const text = value;
-    if (text.length > MAX_MESSAGE_LENGTH) {
+    // In multi mode, prepend any selected suggestion chips to the typed text.
+    const selected = useAgentStore.getState().selectedSuggestions;
+    const typed = value;
+    const combinedTyped = selected.length > 0
+      ? [...selected, typed].filter(Boolean).join(' ')
+      : typed;
+    if (combinedTyped.length > MAX_MESSAGE_LENGTH) {
       toast.error('Message too long', `Keep it under ${MAX_MESSAGE_LENGTH} characters.`);
       return;
     }
     const files = attachments;
-    const combined = await buildMessageWithAttachments(text, files);
+    const combined = await buildMessageWithAttachments(combinedTyped, files);
     if (combined.length > MAX_MESSAGE_LENGTH) {
       toast.error(
         'Message too long',
@@ -126,6 +136,7 @@ export function Composer() {
     setValue('');
     setAttachments([]);
     setInterim('');
+    clearSuggestions();
   };
 
   const overLimit = value.length > MAX_MESSAGE_LENGTH;
@@ -199,17 +210,64 @@ export function Composer() {
   return (
     <div className="border-t bg-background px-4 pb-4 pt-3">
       <div className="mx-auto max-w-3xl">
+        {/* AI-generated suggestion chips (ephemeral) take priority over the
+            static SUGGESTIONS fallback when present. Single mode = click sends
+            immediately; multi mode = toggle + Enter sends combined text. */}
         {value.trim().length === 0 && !busy && attachments.length === 0 && (
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            {SUGGESTIONS.map((s) => (
-              <button
-                key={s}
-                onClick={() => setValue(s)}
-                className="rounded-full border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                {s}
-              </button>
-            ))}
+          <div className="mb-2">
+            {suggestions ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {suggestions.items.map((s) => {
+                  const selected = selectedSuggestions.includes(s);
+                  if (suggestions.mode === 'single') {
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => send(s, model)}
+                        className="group inline-flex items-center gap-1 rounded-full border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                      >
+                        <span>{s}</span>
+                        <Send className="h-3 w-3 opacity-50 transition-opacity group-hover:opacity-100" />
+                      </button>
+                    );
+                  }
+                  return (
+                    <button
+                      key={s}
+                      onClick={() => toggleSuggestion(s)}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors',
+                        selected
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'bg-muted/40 text-muted-foreground hover:bg-accent hover:text-foreground',
+                      )}
+                    >
+                      {selected && <Check className="h-3 w-3" />}
+                      <span>{s}</span>
+                    </button>
+                  );
+                })}
+                <button
+                  onClick={clearSuggestions}
+                  className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  aria-label="Dismiss suggestions"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setValue(s)}
+                    className="rounded-full border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
