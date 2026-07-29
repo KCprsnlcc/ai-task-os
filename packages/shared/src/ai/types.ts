@@ -66,6 +66,7 @@ export type {
 export interface TaskService {
   // Tasks
   createTask(userId: string, input: TaskCreateInput): Promise<Task>;
+  bulkCreate(userId: string, inputs: TaskCreateInput[]): Promise<{ created: number; tasks: Task[] }>;
   getTask(userId: string, id: string): Promise<Task | null>;
   getTasks(userId: string, query?: TaskQuery): Promise<Task[]>;
   updateTask(userId: string, input: TaskUpdateInput): Promise<Task>;

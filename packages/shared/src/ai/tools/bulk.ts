@@ -1,14 +1,45 @@
-/** Bulk operation tools: complete, delete, archive, assign labels, change category/priority. */
+/** Bulk operation tools: create, complete, delete, archive, assign labels, change category/priority. */
 
 import { z } from 'zod';
 import type { Tool, ToolContext } from '../types';
-import { PrioritySchema } from '../../schemas/domain';
+import { PrioritySchema, TaskCreateInputSchema, TaskSchema } from '../../schemas/domain';
 
 const IdsSchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(500) });
 const CountResultSchema = z.object({ updated: z.number().int().nonnegative() });
 const DeletedResultSchema = z.object({ deleted: z.number().int().nonnegative() });
 
 export type IdsArgs = z.infer<typeof IdsSchema>;
+
+// ─── Bulk create ─────────────────────────────────────────────────────────────
+
+const BulkCreateInputSchema = z.object({
+  tasks: z.array(TaskCreateInputSchema).min(1).max(50),
+});
+const BulkCreateResultSchema = z.object({
+  created: z.number().int().nonnegative(),
+  tasks: z.array(TaskSchema),
+});
+
+export type BulkCreateArgs = z.infer<typeof BulkCreateInputSchema>;
+export type BulkCreateResult = z.infer<typeof BulkCreateResultSchema>;
+
+export const bulkCreateTool: Tool<BulkCreateResult> = {
+  name: 'bulk_create',
+  description:
+    'Create multiple tasks at once (up to 50). Use this when the user asks for a roadmap, plan, breakdown, or any multi-task creation. Each task object has the same fields as create_task (title, priority, dueDate, labels, description, etc.).',
+  permission: 'bulk',
+  inputSchema: BulkCreateInputSchema,
+  outputSchema: BulkCreateResultSchema,
+  examples: [
+    'bulk_create({ tasks: [{ title: "Set up repo", priority: "high" }, { title: "Configure CI/CD", priority: "medium" }] })',
+    'bulk_create({ tasks: [{ title: "Design DB schema", description: "Users, projects, tasks tables", priority: "urgent", labels: ["database"] }] })',
+  ],
+  retry: { maxAttempts: 2, backoffMs: 300 },
+  async execute(args: unknown, ctx: ToolContext): Promise<BulkCreateResult> {
+    const { tasks: inputs } = args as BulkCreateArgs;
+    return ctx.service.bulkCreate(ctx.userId, inputs);
+  },
+};
 
 export const bulkCompleteTool: Tool<z.infer<typeof CountResultSchema>> = {
   name: 'bulk_complete',

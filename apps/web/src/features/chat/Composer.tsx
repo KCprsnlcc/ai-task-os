@@ -9,7 +9,8 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { Send, Square, Paperclip, Mic, Sparkles, X } from 'lucide-react';
-import { Button, Textarea } from '@/components/ui';
+import { AI_MODELS, DEFAULT_MODEL } from '@tusk/shared';
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from '@/components/ui';
 import { useAgent } from '@/hooks/use-agent';
 import { toast } from '@/store/notification-store';
 import { cn } from '@/lib/utils';
@@ -83,6 +84,10 @@ export function Composer() {
   const [attachments, setAttachments] = useState<File[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [interim, setInterim] = useState('');
+  // Selected OpenRouter model slug. Persisted across sends; defaults to the
+  // shared DEFAULT_MODEL. Passed through useAgent → runAgentStream → the
+  // agent's /agent/run body, where it's validated against ALLOWED_MODELS.
+  const [model, setModel] = useState<string>(DEFAULT_MODEL);
   const { send, stop, status } = useAgent();
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -117,7 +122,7 @@ export function Composer() {
       );
       return;
     }
-    send(combined);
+    send(combined, model);
     setValue('');
     setAttachments([]);
     setInterim('');
@@ -207,6 +212,25 @@ export function Composer() {
             ))}
           </div>
         )}
+
+        {/* Model switcher — locked while a run is in flight (busy) so the
+            chosen model can't change mid-stream. The selected slug is sent
+            on the next /agent/run and validated server-side. */}
+        <div className="mb-2 flex items-center gap-2">
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <Select value={model} onValueChange={setModel} disabled={busy}>
+            <SelectTrigger className="h-7 w-auto gap-1 border-none bg-muted/40 px-2 py-0 text-xs shadow-none focus:ring-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {AI_MODELS.map((m) => (
+                <SelectItem key={m.id} value={m.id} className="text-xs">
+                  {m.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         {attachments.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">

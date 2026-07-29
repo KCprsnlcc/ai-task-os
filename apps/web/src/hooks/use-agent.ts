@@ -8,21 +8,21 @@ import { useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { runAgentStream } from '@/lib/agent-client';
 import { useAgentStore } from '@/store/agent-store';
-import { useExecutionStore } from '@/store/execution-store';
 import { useConversationStore } from '@/store/conversation-store';
 import { taskKeys, conversationKeys } from './use-tasks';
 import { toast } from '@/store/notification-store';
-import { uid } from '@/lib/utils';
+
+/** Safety timeout — if the stream hasn't completed in 120s, abort it. */
+const STREAM_TIMEOUT_MS = 120_000;
 
 export function useAgent() {
   const qc = useQueryClient();
   const agent = useAgentStore();
-  const exec = useExecutionStore();
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const abortRef = useRef<AbortController | null>(null);
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, model?: string) => {
       if (!activeConversationId) {
         toast.error('No active conversation', 'Create or select a conversation first.');
         return;
@@ -35,21 +35,27 @@ export function useAgent() {
       const controller = new AbortController();
       abortRef.current = controller;
       agent.setAbort(controller);
-      exec.setRunning(true);
+
+      // Safety timeout — abort the stream if it runs too long (prevents
+      // the UI from appearing stuck in an infinite agent loop).
+      const timeout = setTimeout(() => {
+        if (!controller.signal.aborted) {
+          controller.abort();
+          toast.error('Agent timed out', 'The agent took too long and was stopped.');
+        }
+      }, STREAM_TIMEOUT_MS);
 
       let mutated = false;
       try {
         const result = await runAgentStream({
           conversationId: activeConversationId,
           message: trimmed,
+          model,
           signal: controller.signal,
           onEvent: (e) => {
             agent.applyEvent(e);
-            if (e.type === 'tool') {
-              const entryId = uid('ex');
-              exec.add({ id: entryId, correlationId: '', toolName: e.toolName, status: e.status, startedAt: Date.now() });
-              exec.update(entryId, { status: e.status, message: e.message });
-              if (e.status === 'success' || e.status === 'failed') mutated = true;
+            if (e.type === 'tool' && (e.status === 'success' || e.status === 'failed')) {
+              mutated = true;
             }
           },
         });
@@ -62,14 +68,16 @@ export function useAgent() {
       } catch (err) {
         agent.setStatus('error');
         agent.finalizeAssistant(assistantId, 'Sorry, something went wrong while processing that request.');
-        toast.error('Agent error', err instanceof Error ? err.message : undefined);
+        if (!(controller.signal.aborted)) {
+          toast.error('Agent error', err instanceof Error ? err.message : undefined);
+        }
       } finally {
-        exec.setRunning(false);
+        clearTimeout(timeout);
         agent.setAbort(null);
         abortRef.current = null;
       }
     },
-    [activeConversationId, agent, exec, qc],
+    [activeConversationId, agent, qc],
   );
 
   const stop = useCallback(() => {

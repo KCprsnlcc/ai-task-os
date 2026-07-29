@@ -252,3 +252,35 @@ async def test_graph_bind_tools_drives_crud() -> None:
     assert tasks[0].title == "Bound tool task"
     # The assistant text must be the final prose, not the no-tool fallback.
     assert res.assistant_text == "Done — created the task."
+
+
+@pytest.mark.asyncio
+async def test_graph_emits_thinking_before_text() -> None:
+    """The ``think`` node emits a ``thinking`` SSE event before ``text`` deltas."""
+    svc = StubTaskService()
+    conv = await svc.create_conversation("u1", "Think")
+    llm = MockLLM()
+    events: list[str] = []
+    em = SSEEventEmitter(events.append)
+    await run_graph(
+        llm,
+        "u1",
+        conv.id,
+        "Create a task to finish my proposal tomorrow at 3 PM",
+        svc,
+        em,
+    )
+    types = _event_types(events)
+    # The thinking event must be present and appear before any text event.
+    assert "thinking" in types
+    first_thinking = types.index("thinking")
+    if "text" in types:
+        first_text = types.index("text")
+        assert first_thinking < first_text, "thinking must be emitted before text"
+    # The thinking content should mention reasoning about creating a task.
+    thinking_events = [
+        json.loads(f[len("data:") :].strip())
+        for f in events
+        if f.startswith("data:") and '"thinking"' in f
+    ]
+    assert any("create" in str(e.get("delta", "")).lower() for e in thinking_events)

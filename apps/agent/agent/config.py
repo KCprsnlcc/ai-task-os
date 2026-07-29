@@ -2,6 +2,19 @@
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Allowlist of OpenRouter model slugs the agent will accept on a per-request
+# basis (the ``model`` field of ``AgentRunRequest``). Defense-in-depth: even if
+# a client sends an arbitrary string, the agent refuses anything not listed
+# here and falls back to the configured default. Keep in sync with
+# ``AI_MODELS`` in packages/shared/src/constants.ts.
+ALLOWED_MODELS: frozenset[str] = frozenset(
+    {
+        "openai/gpt-4o-mini",
+        "openai/gpt-5-mini",
+        "anthropic/claude-3.7-sonnet",
+    }
+)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="TUSK_", env_file=".env", extra="ignore")
@@ -16,6 +29,7 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
 
     agent_trust_edge: bool = False  # if True and private network, skip JWT re-verify
+    agent_cors_origins: str = ""  # comma-separated extra CORS origins for local dev
     max_turns: int = 10
 
     @property

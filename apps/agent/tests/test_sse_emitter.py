@@ -25,6 +25,13 @@ def test_text_event_frame_format() -> None:
     assert out == ['data: {"type":"text","delta":"Hello"}\n\n']
 
 
+def test_thinking_event_frame_format() -> None:
+    out: list[str] = []
+    em = SSEEventEmitter(out.append)
+    em.emit_thinking("I should create a task.")
+    assert out == ['data: {"type":"thinking","delta":"I should create a task."}\n\n']
+
+
 def test_tool_event_omits_message_when_none() -> None:
     out: list[str] = []
     em = SSEEventEmitter(out.append)

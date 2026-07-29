@@ -17,6 +17,23 @@ export const PRIORITY_ORDER: readonly Priority[] = ['urgent', 'high', 'medium', 
 
 export const DEFAULT_MODEL = 'openai/gpt-4o-mini';
 
+/**
+ * Models selectable in the chat composer's model switcher. The `id` is the
+ * OpenRouter slug sent to the agent; `label` is what the user sees. Keep this
+ * in sync with `ALLOWED_MODELS` in apps/agent/agent/config.py — the agent
+ * rejects any model not on its allowlist as a defense-in-depth measure.
+ */
+export interface AiModelOption {
+  id: string;
+  label: string;
+}
+
+export const AI_MODELS: readonly AiModelOption[] = [
+  { id: 'openai/gpt-4o-mini', label: 'GPT-4o mini' },
+  { id: 'openai/gpt-5-mini', label: 'GPT-5 mini' },
+  { id: 'anthropic/claude-3.7-sonnet', label: 'Claude 3.7 Sonnet' },
+] as const;
+
 /** Soft token budget before the memory manager summarises older messages. */
 export const CONTEXT_TOKEN_BUDGET = 6000;
 

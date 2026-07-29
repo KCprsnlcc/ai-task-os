@@ -89,7 +89,7 @@ export function ChatPanel() {
         onTogglePin={() => activeConversationId && updateConv.mutate({ id: activeConversationId, pinned: !activeConversation?.pinned })}
         onRename={(title) => activeConversationId && updateConv.mutate({ id: activeConversationId, title })}
       />
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden">
         <div className="mx-auto max-w-3xl pb-4">
           {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-24 text-center">

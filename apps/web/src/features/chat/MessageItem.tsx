@@ -7,19 +7,26 @@
  *  - The friendly out-of-scope message (sourced from the shared formatter via
  *    chat-constants) renders as a styled muted card with quick-action chips,
  *    turning a refusal into an actionable in-product moment.
+ *  - Assistant messages render as GitHub-flavored markdown (code blocks,
+ *    lists, tables, headings) with horizontal-scroll containers for wide
+ *    content so the sidebar and flex layout never break.
+ *  - User messages render as plain pre-wrapped text.
  */
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, User, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ToolCallCard, type ToolCallData } from './ToolCallCard';
+import { ToolExecutionScreen, type ToolCallData } from './ToolExecutionScreen';
+import { ChainOfThought } from './ChainOfThought';
+import { Markdown } from './Markdown';
 import { SUGGESTIONS, OUT_OF_SCOPE_TEXT, COLLAPSE_THRESHOLD } from './chat-constants';
 
 export interface ChatMessageData {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  thinking?: string;
   toolCalls?: ToolCallData[];
   streaming?: boolean;
 }
@@ -50,21 +57,23 @@ export function MessageItem({
       >
         {isUser ? <User className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
       </div>
-      <div className="min-w-0 flex-1">
+      {/* min-w-0 + overflow-x-auto on the body wrapper prevents wide content
+          (code blocks, long URLs, tables) from pushing the flex layout and
+          breaking the sidebar during streaming/generation. */}
+      <div className="min-w-0 flex-1 overflow-x-auto">
         <p className="mb-1 text-xs font-medium text-muted-foreground">
           {isUser ? 'You' : 'Assistant'}
         </p>
+        {!isUser && message.thinking && (
+          <ChainOfThought thinking={message.thinking} isStreaming={message.streaming && !content} />
+        )}
         {isOutOfWorkflow ? (
           <OutOfScopeCard />
         ) : (
-          <MessageBody content={content} streaming={message.streaming} />
+          <MessageBody content={content} streaming={message.streaming} isUser={isUser} />
         )}
         {message.toolCalls && message.toolCalls.length > 0 && (
-          <div className="mt-2 space-y-1.5">
-            {message.toolCalls.map((tc) => (
-              <ToolCallCard key={tc.id} tc={tc} />
-            ))}
-          </div>
+          <ToolExecutionScreen toolCalls={message.toolCalls} />
         )}
       </div>
     </motion.div>
@@ -72,42 +81,68 @@ export function MessageItem({
 }
 
 /** Renders message text with a collapse toggle for long content. */
-function MessageBody({ content, streaming }: { content: string; streaming?: boolean }) {
+function MessageBody({
+  content,
+  streaming,
+  isUser,
+}: {
+  content: string;
+  streaming?: boolean;
+  isUser: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
   const isLong = content.length > COLLAPSE_THRESHOLD;
   const showToggle = isLong && !streaming;
 
+  if (showToggle && !expanded) {
+    return (
+      <div className="text-sm leading-relaxed">
+        <div className="max-h-40 overflow-hidden">
+          {isUser ? (
+            <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{content}</div>
+          ) : (
+            <Markdown content={content} />
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="mt-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          aria-label="Show full message"
+        >
+          <ChevronDown className="h-3 w-3" /> Show more
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="text-sm leading-relaxed">
-      {showToggle && !expanded ? (
-        <div className="max-h-40 overflow-hidden whitespace-pre-wrap break-words">
-          {content}
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            className="mt-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-            aria-label="Show full message"
-          >
-            <ChevronDown className="h-3 w-3" /> Show more
-          </button>
-        </div>
-      ) : (
-        <div className="whitespace-pre-wrap break-words">
+      {isUser ? (
+        <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
           {content ||
             (streaming ? (
               <span className="inline-block h-4 w-2 animate-blink bg-foreground/70 align-middle" />
             ) : null)}
-          {showToggle && expanded && (
-            <button
-              type="button"
-              onClick={() => setExpanded(false)}
-              className="mt-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-              aria-label="Collapse message"
-            >
-              <ChevronUp className="h-3 w-3" /> Show less
-            </button>
-          )}
         </div>
+      ) : (
+        <>
+          {content ? (
+            <Markdown content={content} />
+          ) : streaming ? (
+            <span className="inline-block h-4 w-2 animate-blink bg-foreground/70 align-middle" />
+          ) : null}
+        </>
+      )}
+      {showToggle && expanded && (
+        <button
+          type="button"
+          onClick={() => setExpanded(false)}
+          className="mt-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          aria-label="Collapse message"
+        >
+          <ChevronUp className="h-3 w-3" /> Show less
+        </button>
       )}
     </div>
   );
