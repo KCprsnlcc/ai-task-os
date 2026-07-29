@@ -62,6 +62,8 @@ export function useAgent() {
         agent.finalizeAssistant(assistantId, result.assistantText || useAgentStore.getState().streamingText);
         // Invalidate message cache so reloaded conversations show fresh history.
         qc.invalidateQueries({ queryKey: conversationKeys.messages(activeConversationId) });
+        // Invalidate tool call cache so reloaded conversations show tool cards.
+        qc.invalidateQueries({ queryKey: conversationKeys.toolCalls(activeConversationId) });
         if (mutated) {
           qc.invalidateQueries({ queryKey: taskKeys.all });
         }

@@ -463,6 +463,17 @@ async def _call_model_node(deps: GraphDeps, state: AgentState) -> dict[str, Any]
             createdAt=_now_iso(),
         )
         deps.memory.append_message(assistant_msg)
+        # Persist to DB so chat history survives reloads (best-effort).
+        with contextlib.suppress(Exception):
+            await deps.service.append_message(
+                deps.user_id,
+                {
+                    "conversationId": deps.conversation_id,
+                    "role": "assistant",
+                    "content": parsed.content,
+                    "toolCalls": [c.id for c in parsed.tool_calls],
+                },
+            )
 
     return {
         "turns": state.get("turns", 0) + 1,
@@ -512,11 +523,11 @@ async def _execute_tools_node(deps: GraphDeps, state: AgentState) -> dict[str, A
     for call in parsed_calls:
         if call.parse_error:
             # Feed parse error back to the model rather than executing.
-            deps.memory.append_message(
-                _tool_result_message(
-                    deps.conversation_id, call, f"Invalid JSON: {call.parse_error}"
-                )
+            tool_msg = _tool_result_message(
+                deps.conversation_id, call, f"Invalid JSON: {call.parse_error}"
             )
+            deps.memory.append_message(tool_msg)
+            await _persist_tool_result(deps, tool_msg)
             turn_had_failure = True
             all_duplicates = False
             continue
@@ -524,13 +535,13 @@ async def _execute_tools_node(deps: GraphDeps, state: AgentState) -> dict[str, A
         call_key = f"{call.name}:{call.raw_arguments}"
         if call_key in seen:
             # Skip duplicate tool call — tell the model it was already done.
-            deps.memory.append_message(
-                _tool_result_message(
-                    deps.conversation_id,
-                    call,
-                    f"Already executed: {call.name}. Do not repeat the same tool call.",
-                )
+            tool_msg = _tool_result_message(
+                deps.conversation_id,
+                call,
+                f"Already executed: {call.name}. Do not repeat the same tool call.",
             )
+            deps.memory.append_message(tool_msg)
+            await _persist_tool_result(deps, tool_msg)
             continue
 
         seen.add(call_key)
@@ -542,24 +553,27 @@ async def _execute_tools_node(deps: GraphDeps, state: AgentState) -> dict[str, A
         recorded = _to_tool_call_record(call, result, deps.correlation_id)
         tool_calls.append(recorded)
         deps.memory.record_tool_call(_record_to_domain(recorded))
+        # Persist the tool call to the DB so it survives reloads (best-effort).
+        with contextlib.suppress(Exception):
+            await deps.service.record_tool_call(deps.user_id, recorded)
 
         if isinstance(result, ExecutionFailure):
             action = deps.recovery.classify(
                 cast("RecoveryExecutionResult", _result_to_typed_dict(result)), call
             )
             if action["kind"] == "retry_with_feedback":
-                deps.memory.append_message(
-                    _tool_result_message(deps.conversation_id, call, action["feedback"])
-                )
+                tool_msg = _tool_result_message(deps.conversation_id, call, action["feedback"])
             else:
-                deps.memory.append_message(
-                    _tool_result_message(deps.conversation_id, call, result.error)
-                )
+                tool_msg = _tool_result_message(deps.conversation_id, call, result.error)
+            deps.memory.append_message(tool_msg)
+            await _persist_tool_result(deps, tool_msg)
             turn_had_failure = True
         else:
-            deps.memory.append_message(
-                _tool_result_message(deps.conversation_id, call, json.dumps(_safe_result(result)))
+            tool_msg = _tool_result_message(
+                deps.conversation_id, call, json.dumps(_safe_result(result))
             )
+            deps.memory.append_message(tool_msg)
+            await _persist_tool_result(deps, tool_msg)
 
     # Always resume after the tool loop (mirrors TS ``streaming.resume()``).
     deps.emitter.emit_resumed()
@@ -698,6 +712,25 @@ def _tool_result_message(conversation_id: str, call: ParsedToolCall, content: st
         toolCalls=[],
         createdAt=_now_iso(),
     )
+
+
+async def _persist_tool_result(deps: GraphDeps, msg: Message) -> None:
+    """Persist a tool-result message to the DB (best-effort).
+
+    Tool-result messages are part of the conversation history and must be
+    persisted so they survive reloads and can be fed back to the model on
+    the next run via ``list_messages``.
+    """
+    with contextlib.suppress(Exception):
+        await deps.service.append_message(
+            deps.user_id,
+            {
+                "conversationId": msg.conversationId,
+                "role": "tool",
+                "content": msg.content,
+                "toolCalls": [],
+            },
+        )
 
 
 def _safe_result(result: ExecutionResult) -> Any:

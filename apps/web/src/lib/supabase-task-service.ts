@@ -489,6 +489,16 @@ export class SupabaseTaskService implements TaskService {
     return (data ?? []).map(rowToToolCall);
   }
 
+  async listToolCallsByConversation(_userId: string, conversationId: string): Promise<ToolCall[]> {
+    const { data, error } = await supabase
+      .from('tool_calls')
+      .select()
+      .eq('conversation_id', conversationId)
+      .order('started_at', { ascending: true });
+    if (error) throw new Error(error.message);
+    return (data ?? []).map(rowToToolCall);
+  }
+
   // ─── Preferences ──────────────────────────────────────────────────────────
 
   async getPreferences(_userId: string): Promise<UserPreferences> {

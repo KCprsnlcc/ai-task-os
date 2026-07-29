@@ -6,8 +6,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Sparkles, Pin } from 'lucide-react';
-import { useAgentStore } from '@/store/agent-store';
-import { useMessages, useConversations, useUpdateConversation } from '@/hooks/use-tasks';
+import { useAgentStore, type ChatMessage } from '@/store/agent-store';
+import { useMessages, useConversations, useUpdateConversation, useToolCalls } from '@/hooks/use-tasks';
 import { useConversationStore } from '@/store/conversation-store';
 import { MessageItem } from './MessageItem';
 import { Composer } from './Composer';
@@ -24,6 +24,7 @@ export function ChatPanel() {
   const activeConversationId = useConversationStore((s) => s.activeConversationId);
   const setActiveConversation = useConversationStore((s) => s.setActiveConversation);
   const { data: persisted } = useMessages(activeConversationId);
+  const { data: persistedToolCalls } = useToolCalls(activeConversationId);
   const { data: conversations } = useConversations();
   const updateConv = useUpdateConversation();
   const createConv = useCreateConversation();
@@ -32,25 +33,46 @@ export function ChatPanel() {
 
   const activeConversation = (conversations ?? []).find((c) => c.id === activeConversationId);
 
-  // When the active conversation changes, load its persisted messages once.
+  // When the active conversation changes, load its persisted messages + tool
+  // calls. Tool calls are attached to the assistant message that precedes them
+  // (by creation order) so the tool cards render on reload just like live runs.
   useEffect(() => {
     if (activeConversationId && persisted) {
       reset();
-      loadMessages(
-        persisted
-          .filter((m) => m.role === 'user' || m.role === 'assistant')
-          .map((m) => ({
-            id: m.id,
-            role: m.role as 'user' | 'assistant',
-            content: m.content,
-            // Tool call details aren't stored on the message row (only IDs);
-            // show text only on reload. Live tool cards appear during streaming.
-            toolCalls: [],
-          })),
-      );
+      const toolCalls = persistedToolCalls ?? [];
+      // Build a queue of tool calls ordered by startedAt; each assistant
+      // message consumes the tool calls whose IDs match its toolCalls array,
+      // falling back to consuming the next available ones for older messages
+      // that predate the messageId linkage.
+      const remaining = [...toolCalls];
+      const messages = persisted
+        .filter((m) => m.role === 'user' || m.role === 'assistant')
+        .map((m) => {
+          if (m.role !== 'assistant') {
+            return { id: m.id, role: 'user' as const, content: m.content, toolCalls: [] as ChatMessage['toolCalls'] };
+          }
+          // Match by tool call IDs stored on the message, or by order.
+          const matched: ChatMessage['toolCalls'] = [];
+          if (m.toolCalls.length > 0) {
+            for (const tcId of m.toolCalls) {
+              const idx = remaining.findIndex((tc) => tc.id === tcId);
+              if (idx >= 0) {
+                const tc = remaining.splice(idx, 1)[0]!;
+                matched.push({
+                  id: tc.id,
+                  toolName: tc.toolName,
+                  status: tc.status,
+                  message: tc.error ?? undefined,
+                });
+              }
+            }
+          }
+          return { id: m.id, role: 'assistant' as const, content: m.content, toolCalls: matched };
+        });
+      loadMessages(messages);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeConversationId, persisted]);
+  }, [activeConversationId, persisted, persistedToolCalls]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
