@@ -2,8 +2,6 @@
  * MessageItem — a single chat message (user or assistant) with tool cards.
  *
  * Resilience features:
- *  - Long messages (> COLLAPSE_THRESHOLD chars) are collapsed behind a
- *    "Show more / Show less" toggle so giant pastes can't blow out the layout.
  *  - The friendly out-of-scope message (sourced from the shared formatter via
  *    chat-constants) renders as a styled muted card with quick-action chips,
  *    turning a refusal into an actionable in-product moment.
@@ -11,16 +9,17 @@
  *    lists, tables, headings) with horizontal-scroll containers for wide
  *    content so the sidebar and flex layout never break.
  *  - User messages render as plain pre-wrapped text.
+ *  - Generated responses and tool calls are always fully visible (no
+ *    collapsing) so the user can see everything the agent produced.
  */
 
-import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, User, ChevronDown, ChevronUp, Info } from 'lucide-react';
+import { Sparkles, User, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ToolExecutionScreen, type ToolCallData } from './ToolExecutionScreen';
 import { ChainOfThought } from './ChainOfThought';
 import { Markdown } from './Markdown';
-import { SUGGESTIONS, OUT_OF_SCOPE_TEXT, COLLAPSE_THRESHOLD } from './chat-constants';
+import { SUGGESTIONS, OUT_OF_SCOPE_TEXT } from './chat-constants';
 
 export interface ChatMessageData {
   id: string;
@@ -80,7 +79,7 @@ export function MessageItem({
   );
 }
 
-/** Renders message text with a collapse toggle for long content. */
+/** Renders message text — always fully visible (no collapsing). */
 function MessageBody({
   content,
   streaming,
@@ -90,32 +89,6 @@ function MessageBody({
   streaming?: boolean;
   isUser: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const isLong = content.length > COLLAPSE_THRESHOLD;
-  const showToggle = isLong && !streaming;
-
-  if (showToggle && !expanded) {
-    return (
-      <div className="text-sm leading-relaxed">
-        <div className="max-h-40 overflow-hidden">
-          {isUser ? (
-            <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{content}</div>
-          ) : (
-            <Markdown content={content} />
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="mt-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-          aria-label="Show full message"
-        >
-          <ChevronDown className="h-3 w-3" /> Show more
-        </button>
-      </div>
-    );
-  }
-
   return (
     <div className="text-sm leading-relaxed">
       {isUser ? (
@@ -133,16 +106,6 @@ function MessageBody({
             <span className="inline-block h-4 w-2 animate-blink bg-foreground/70 align-middle" />
           ) : null}
         </>
-      )}
-      {showToggle && expanded && (
-        <button
-          type="button"
-          onClick={() => setExpanded(false)}
-          className="mt-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-          aria-label="Collapse message"
-        >
-          <ChevronUp className="h-3 w-3" /> Show less
-        </button>
       )}
     </div>
   );

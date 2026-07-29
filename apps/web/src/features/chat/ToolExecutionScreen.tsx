@@ -97,7 +97,7 @@ function ToolLine({ tc }: { tc: ToolCallData }) {
         {tc.toolName}
       </span>
       {tc.message && (
-        <span className="truncate text-zinc-500">— {tc.message}</span>
+        <span className="text-zinc-500 break-words [overflow-wrap:anywhere]">— {tc.message}</span>
       )}
       <span className="ml-auto flex shrink-0 items-center gap-1">
         {isRunning && <Loader2 className="h-3 w-3 animate-spin text-zinc-500" />}

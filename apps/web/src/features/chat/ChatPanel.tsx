@@ -62,7 +62,7 @@ export function ChatPanel() {
                   id: tc.id,
                   toolName: tc.toolName,
                   status: tc.status,
-                  message: tc.error ?? undefined,
+                  message: tc.error ?? (typeof tc.result === 'string' ? tc.result : undefined),
                 });
               }
             }
