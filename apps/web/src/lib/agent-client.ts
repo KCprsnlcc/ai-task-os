@@ -29,7 +29,7 @@ export interface AgentRunOptions {
 
 export async function runAgentStream(opts: AgentRunOptions): Promise<AgentRunResult> {
   const token = await getAuthToken();
-  const res = await fetch(`${env.apiUrl}/agent/run`, {
+  const res = await fetch(`${env.supabaseUrl}/functions/v1/agent-run`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

@@ -10,6 +10,9 @@ build/
 .turbo/
 coverage/
 
+# Edge function bundle (generated)
+supabase/functions/agent-run/edge-bundle.js
+
 # Env
 .env
 .env.local
@@ -45,3 +48,6 @@ playwright/.cache/
 __pycache__/
 *.pyc
 .venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/

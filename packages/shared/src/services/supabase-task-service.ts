@@ -10,7 +10,7 @@
  * hydrated into the task's `labels` string array (label names).
  */
 
-import type { TaskService, TaskQuery } from '@tusk/shared';
+import type { TaskService, TaskQuery } from '../ai/types';
 import type {
   Task,
   TaskCreateInput,
@@ -26,7 +26,7 @@ import type {
   Notification,
   NotificationKind,
   ActivityLog,
-} from '@tusk/shared';
+} from '../schemas/domain';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 interface TaskRow {

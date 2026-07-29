@@ -1,5 +1,6 @@
 /** TaskView — header + toolbar + list. Used for all task list views. */
 
+import { useEffect } from 'react';
 import { TaskToolbar } from '@/features/tasks/TaskToolbar';
 import { TaskList } from '@/features/tasks/TaskList';
 import { useConversationStore } from '@/store/conversation-store';
@@ -20,7 +21,9 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
 
 export function TaskView({ view }: { view: string }) {
   const setView = useConversationStore((s) => s.setView);
-  setView(view as never);
+  useEffect(() => {
+    setView(view as never);
+  }, [view, setView]);
   const meta = TITLES[view] ?? TITLES.all ?? { title: 'Tasks', subtitle: '' };
   const { data: tasks } = useTasks();
   const count = tasks?.length ?? 0;

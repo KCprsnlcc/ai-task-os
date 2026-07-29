@@ -327,5 +327,4 @@ export function useDeleteNotification() {
   });
 }
 
-// Re-export api for convenience (agent SSE client).
-export { api } from '@/lib/api';
+

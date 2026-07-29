@@ -7,8 +7,6 @@
     "SUPABASE_URL",
     "SUPABASE_ANON_KEY",
     "SUPABASE_SERVICE_ROLE_KEY",
-    "API_PORT",
-    "VITE_API_URL",
     "VITE_SUPABASE_URL",
     "VITE_SUPABASE_ANON_KEY"
   ],
@@ -33,6 +31,11 @@
     },
     "test:e2e": {
       "dependsOn": ["^build"],
+      "cache": false
+    },
+    "build:edge": {
+      "dependsOn": ["^build"],
+      "outputs": ["../../supabase/functions/agent-run/edge-bundle.js"],
       "cache": false
     },
     "clean": {
