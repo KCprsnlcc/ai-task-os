@@ -88,3 +88,18 @@ class ResultEvent(BaseModel):
     completionTokenCount: int | None = None
     totalTokenCount: int | None = None
     estimatedCostUsd: float | None = None
+
+
+class SuggestionsEvent(BaseModel):
+    """Follow-up suggestion chips emitted after the final assistant response.
+
+    Carries 2-4 short suggested next-user-messages plus a mode that tells the
+    frontend how to render them: ``single`` (click = send immediately) for
+    distinct-choice questions, ``multi`` (toggle + Enter) for combinable
+    answers. Ephemeral — never persisted; the frontend falls back to static
+    chips when absent.
+    """
+
+    type: Literal["suggestions"] = "suggestions"
+    mode: Literal["single", "multi"]
+    items: list[str]

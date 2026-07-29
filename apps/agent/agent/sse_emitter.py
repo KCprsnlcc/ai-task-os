@@ -25,6 +25,7 @@ from agent.schemas.events import (
     PausedEvent,
     ResultEvent,
     ResumedEvent,
+    SuggestionsEvent,
     TextEvent,
     ThinkingEvent,
     ToolEvent,
@@ -86,6 +87,15 @@ class SSEEventEmitter:
     def emit_result(self, result: dict[str, Any]) -> None:
         """Emit the terminal result summary (mirrors TS ``AgentResult``)."""
         self._emit(ResultEvent(**result))
+
+    def emit_suggestions(self, mode: Literal["single", "multi"], items: list[str]) -> None:
+        """Emit follow-up suggestion chips after the final assistant response.
+
+        ``mode`` is ``"single"`` (click = send) or ``"multi"`` (toggle + Enter).
+        Best-effort: callers should suppress exceptions so a failure here does
+        not break the stream — the frontend simply falls back to static chips.
+        """
+        self._emit(SuggestionsEvent(mode=mode, items=items))
 
     def frame(self, event: Any) -> str:
         """Serialize a single event model into an SSE frame string.

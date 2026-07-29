@@ -12,6 +12,7 @@ from agent.schemas.events import (
     PausedEvent,
     ResultEvent,
     ResumedEvent,
+    SuggestionsEvent,
     TextEvent,
     ToolEvent,
 )
@@ -183,3 +184,32 @@ def test_frames_use_double_newline_terminator() -> None:
     assert out[1].endswith("\n\n")
     # No extra CRLF / leading whitespace.
     assert out[0].startswith("data: ")
+
+
+def test_suggestions_event_single_mode_frame() -> None:
+    out: list[str] = []
+    em = SSEEventEmitter(out.append)
+    em.emit_suggestions("single", ["high", "medium", "low"])
+    body = json.loads(out[0].removeprefix("data: ").strip())
+    assert body == {
+        "type": "suggestions",
+        "mode": "single",
+        "items": ["high", "medium", "low"],
+    }
+
+
+def test_suggestions_event_multi_mode_frame() -> None:
+    out: list[str] = []
+    em = SSEEventEmitter(out.append)
+    em.emit_suggestions("multi", ["add due date", "set priority"])
+    body = json.loads(out[0].removeprefix("data: ").strip())
+    assert body["type"] == "suggestions"
+    assert body["mode"] == "multi"
+    assert body["items"] == ["add due date", "set priority"]
+
+
+def test_suggestions_event_model_defaults() -> None:
+    e = SuggestionsEvent(mode="single", items=["a"])
+    assert e.type == "suggestions"
+    assert e.mode == "single"
+    assert e.items == ["a"]
