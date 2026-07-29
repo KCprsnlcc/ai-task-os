@@ -44,7 +44,7 @@ import contextlib
 import json
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -301,7 +301,7 @@ async def _stream_reasoning(
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         try:
-            from langchain_core.messages import HumanMessage, SystemMessage
+            from langchain_core.messages import BaseMessageChunk, HumanMessage, SystemMessage
 
             system = SystemMessage(
                 content=(
@@ -312,8 +312,9 @@ async def _stream_reasoning(
             )
             human = HumanMessage(content=user_text)
             full_text = ""
-            async for chunk in llm.astream([system, human]):
-                delta = chunk.content if isinstance(chunk.content, str) else ""
+            astream = cast("AsyncIterator[BaseMessageChunk]", llm.astream([system, human]))
+            async for delta_chunk in astream:
+                delta = delta_chunk.content if isinstance(delta_chunk.content, str) else ""
                 if delta:
                     deps.emitter.emit_thinking(delta)
                     full_text += delta
