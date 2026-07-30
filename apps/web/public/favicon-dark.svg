@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" role="img" aria-label="Tusk">
+  <!-- Dark tusk variant for light backgrounds: deep-teal fill, transparent background -->
+  <path
+    fill="#0f3d36"
+    d="M6 24 Q13 19 27 5 Q16 9 6 20 Q6 22 6 24 Z"
+  />
+</svg>

@@ -18,10 +18,10 @@ import {
   KanbanSquare,
   PanelLeftClose,
   PanelLeftOpen,
-  Sparkles,
   LogOut,
   Activity,
 } from 'lucide-react';
+import { TuskLogo } from '@/components/brand/TuskLogo';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useConversations, useCreateConversation, useDeleteConversation, useUpdateConversation } from '@/hooks/use-tasks';
 import { useConversationStore } from '@/store/conversation-store';
@@ -99,9 +99,7 @@ export function Sidebar() {
     <aside className="flex w-64 flex-col border-r bg-card/50">
       <div className="flex items-center justify-between px-3 py-3">
         <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Sparkles className="h-4 w-4" />
-          </div>
+          <TuskLogo className="h-7 w-7 text-white" title="" />
           <span className="text-sm font-semibold">Tusk</span>
         </div>
         <div className="flex items-center gap-1">

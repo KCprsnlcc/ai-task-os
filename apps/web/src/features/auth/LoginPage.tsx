@@ -5,7 +5,8 @@
 
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Mail, Lock, Loader2, ArrowRight } from 'lucide-react';
+import { Mail, Lock, Loader2, ArrowRight } from 'lucide-react';
+import { TuskLogo } from '@/components/brand/TuskLogo';
 import { supabase } from '@/lib/supabase-client';
 import { Button, Input, Card, CardContent } from '@/components/ui';
 import { cn } from '@/lib/utils';
@@ -68,7 +69,7 @@ export function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-            <Sparkles className="h-6 w-6" />
+            <TuskLogo className="h-6 w-6 text-primary-foreground" title="" />
           </div>
           <div className="text-center">
             <h1 className="text-xl font-semibold">Tusk</h1>

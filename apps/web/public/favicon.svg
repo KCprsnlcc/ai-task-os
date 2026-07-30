@@ -1,4 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="7" fill="#10a37f"/>
-  <path d="M9 16.5l4.5 4.5L23 11" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" role="img" aria-label="Tusk">
+  <!-- Elephant tusk silhouette: thick rounded base, tapering to a point curving up-right.
+       White fill, no background chip — visible on both light and dark browser tabs. -->
+  <path
+    fill="#ffffff"
+    d="M6 24 Q13 19 27 5 Q16 9 6 20 Q6 22 6 24 Z"
+  />
 </svg>
