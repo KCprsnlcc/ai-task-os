@@ -58,37 +58,163 @@ via Supabase's JWKS (defense in depth) and runs the LangGraph harness with the
 service-role key, streaming text deltas, thinking steps, tool-call cards, a
 final structured result, and follow-up suggestion chips back via SSE.
 
-## Quick start
+## Prerequisites
+
+- **Node.js** >= 20 and **pnpm** 11.x (`npm i -g pnpm` or `corepack enable`)
+- **Python** >= 3.11 and **uv** (`pip install uv` or `curl -LsSf https://astral.sh/uv/install.sh | sh`)
+- A **Supabase** account (free tier is fine) — [supabase.com](https://supabase.com)
+- An **OpenRouter** API key (optional for tests, required for real AI) — [openrouter.ai/keys](https://openrouter.ai/keys)
+
+## Supabase setup
+
+You need a Supabase project for the database (Postgres + RLS), auth (JWT), and
+the edge function that proxies agent requests.
+
+### 1. Create a project
+
+- Go to [supabase.com](https://supabase.com) → New Project.
+- Pick a name (e.g. `Tusk`), choose a region close to you, set a database
+  password. Wait ~2 min for it to provision.
+- Once active, note the **Project URL** and the **anon** + **service-role**
+  keys from **Project Settings → API**.
+
+### 2. Apply the database migrations
+
+Run these three SQL files **in order** against your project. You can do this
+via the Supabase Dashboard (**SQL Editor** → paste → Run), the Supabase CLI
+(`supabase db push` after mirroring them into `supabase/migrations/`), or the
+Supabase MCP server:
+
+1. `packages/db/migrations/0001_initial_schema.sql` — tables, enums, indexes
+2. `packages/db/migrations/0002_rls.sql` — Row Level Security policies
+3. `packages/db/migrations/0003_user_id_defaults.sql` — `user_id` defaults from `auth.uid()`
+
+### 3. Enable email auth
+
+The frontend uses Supabase email/password auth. In the Supabase Dashboard:
+
+- **Authentication → Providers → Email**: make sure Email is enabled.
+- **Authentication → URL Configuration**: set the Site URL to
+  `http://localhost:5173` for local dev (add your production URL later).
+- (Optional) Disable "Confirm email" under **Authentication → Providers →
+  Email** for faster local dev sign-up, or use the user that Supabase creates
+  automatically.
+
+### 4. Deploy the edge function (optional for local dev)
+
+The `agent-run` edge function is only needed if you want to test the
+production request path (Browser → Edge Function → Python agent). For local
+dev you can skip this and use the direct-to-agent bypass (see below).
+
+To deploy it:
 
 ```bash
-# 1. Install dependencies
+supabase link --project-ref <your-project-ref>
+supabase secrets set AGENT_SERVICE_URL=http://localhost:8000   # or your deployed agent URL
+supabase functions deploy agent-run --no-verify-jwt
+```
+
+## Environment setup
+
+The repo uses three env files (all gitignored — never commit secrets):
+
+### `.env` (repo root) — shared config + OpenRouter
+
+```bash
+cp .env.example .env
+```
+
+Fill in:
+
+| Var | Value |
+| --- | --- |
+| `SUPABASE_URL` | `https://<ref>.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | from Supabase → Settings → API |
+| `SUPABASE_ANON_KEY` | from Supabase → Settings → API |
+| `OPENROUTER_API_KEY` | your OpenRouter key (optional for tests) |
+| `OPENROUTER_MODEL` | `openai/gpt-4o-mini` (default) |
+
+### `apps/agent/.env` — Python agent service
+
+```bash
+cp apps/agent/.env.example apps/agent/.env
+```
+
+Fill in:
+
+| Var | Value |
+| --- | --- |
+| `TUSK_SUPABASE_URL` | `https://<ref>.supabase.co` |
+| `TUSK_SUPABASE_SERVICE_ROLE_KEY` | service-role key (server-side only) |
+| `TUSK_SUPABASE_JWT_ISSUER` | `https://<ref>.supabase.co/auth/v1` |
+| `TUSK_OPENROUTER_API_KEY` | your OpenRouter key (optional for tests) |
+| `TUSK_OPENROUTER_MODEL` | `openai/gpt-4o-mini` |
+| `TUSK_AGENT_TRUST_EDGE` | `0` for local dev, `1` for production |
+| `TUSK_MAX_TURNS` | `10` |
+
+### `apps/web/.env.local` — frontend (Vite)
+
+Create this file (Vite only reads `VITE_`-prefixed vars):
+
+```env
+VITE_SUPABASE_URL=https://<ref>.supabase.co
+VITE_SUPABASE_ANON_KEY=<your-anon-key>
+VITE_AGENT_URL=http://localhost:8000
+```
+
+> `VITE_AGENT_URL` is the **local-dev bypass**: when set, the web app calls
+> the Python agent directly at `http://localhost:8000`, skipping the edge
+> function. This is the easiest way to develop locally. **Unset it in
+> production** so requests route through the Supabase edge function.
+
+## Running locally
+
+You need two terminals — one for the web app, one for the Python agent.
+
+```bash
+# Terminal 1 — install deps (one-time)
 pnpm install
 cd apps/agent && uv sync --extra dev && cd ../..
 
-# 2. Copy env files (see .env.example for required values)
-cp .env.example .env
-cp apps/agent/.env.example apps/agent/.env
-cp .env.example apps/web/.env.local   # web needs VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY
+# Terminal 1 — web app (Vite dev server on :5173)
+pnpm dev
 
-# 3. Apply the Supabase schema (see packages/db/README.md):
-#    run packages/db/migrations/0001_initial_schema.sql,
-#        packages/db/migrations/0002_rls.sql,
-#        packages/db/migrations/0003_user_id_defaults.sql
-#    in order against your Supabase project.
-
-# 4. Run everything in dev mode
-pnpm dev                       # web (Vite :5173)
-make -C apps/agent agent-dev   # Python agent (uvicorn :8000) — separate shell
+# Terminal 2 — Python agent (uvicorn on :8000)
+make -C apps/agent agent-dev
+# or: cd apps/agent && uv run uvicorn agent.main:app --reload --port 8000
 ```
 
-> `pnpm dev` runs the `dev` task across all TS workspaces (currently just
-> `apps/web`). The Python agent is started separately with
-> `make -C apps/agent agent-dev` (or `uv run uvicorn agent.main:app --reload --port 8000`).
+Open [http://localhost:5173](http://localhost:5173). You'll see the login page
+— sign up with email/password (Supabase auth), then you're in.
 
-For local development the web app can call the Python agent **directly** by
-setting `VITE_AGENT_URL=http://localhost:8000` in `apps/web/.env.local`,
-bypassing the edge function. In production `VITE_AGENT_URL` must be unset so
-requests route through the Supabase edge function.
+### How the local request flow works
+
+With `VITE_AGENT_URL=http://localhost:8000` set:
+
+```
+Browser → http://localhost:8000/agent/run   (direct to Python agent)
+```
+
+Without `VITE_AGENT_URL` (or in production):
+
+```
+Browser → Supabase Edge Function (agent-run) → Python agent
+```
+
+### Running without an OpenRouter key (tests only)
+
+Both the TS Vitest suite and the Python pytest suite use mock LLM clients
+(`MockLLMClient` / `MockLLM`) and in-memory task services, so they run with
+zero external dependencies:
+
+```bash
+pnpm test              # TS unit tests
+pnpm agent:test        # Python unit + parity tests
+```
+
+At runtime the agent needs a real `TUSK_OPENROUTER_API_KEY` — without it,
+`_build_llm` falls back to `MockLLM`, which only matches a few hardcoded
+intents and is not useful for real work.
 
 ## Scripts
 
